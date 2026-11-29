@@ -20,6 +20,11 @@ int main(){
     auto point=objectCorner(resting,x,y,z);float h=city.collision->groundHeight(point.x,point.z,point.y+.03f,point.y-.06f);
     if(std::isfinite(h)&&std::abs(point.y-h)<.06f)supported=true;
    }
+   if(isVehicle(type)){
+    auto ground=[&](float x,float z,float top,float bottom){return city.collision->groundHeight(x,z,top,bottom);};
+    auto contact=stepSuspension(resting,0,ground,false);
+    supported=supported||(contact.contacts>=2&&contact.force>0);
+   }
    assert(supported);
    for(int i=0;i<2400;i++)sim.update(w,*city.collision,1.f/120,-1,city.minimum,city.maximum);
    assert(w.objects.size()==1);
