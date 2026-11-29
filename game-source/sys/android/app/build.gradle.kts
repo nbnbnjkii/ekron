@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.realms"
         minSdk = 30
         targetSdk = 34
-        versionCode = 66
-        versionName = "0.66-offroad-drive-audio"
+        versionCode = 67
+        versionName = "0.67-low-speed-crawl"
         externalNativeBuild {
             cmake { cppFlags += "-std=c++17" }
         }
