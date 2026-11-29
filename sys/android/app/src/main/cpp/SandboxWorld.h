@@ -17,7 +17,7 @@ static constexpr int kObjectTypeCount=49;
 struct Box { float x,y,z,w,h,d,r,g,b; int material=Concrete; };
 inline bool isVehicle(int type){return type==8||type==48;}
 inline float chassisClearance(int type){return isVehicle(type)?.22f:0.f;}
-struct WheelState {float compression=0,load=0,offset=-.09f;bool grounded=false;};
+struct WheelState {float compression=0,load=0,offset=-.09f,spin=0;bool grounded=false;};
 struct Object { int type,rotation; float x,z; float y=0; float vx=0,vy=0,vz=0,tiltX=0,tiltZ=0,yaw=0;bool awake=true,anchored=false;int surface=-1;float doorAngle=0,doorTarget=0;bool frozen=false;float spinX=0,spinZ=0;float supportCheckTime=0;float restTime=0;float embeddedTime=0;bool destroyed=false;bool floorRecoveryUsed=false;bool edgeKick=false;std::array<WheelState,4> wheels{};VehicleDrive drive{}; };
 struct WallSegment {float ax,az,bx,bz;};
 inline bool intersectsWall(const Box &box,const WallSegment &wall){
@@ -143,6 +143,10 @@ public:
             a=u;v=std::cos(o.tiltX)*w+std::sin(o.tiltX)*c;c=-std::sin(o.tiltX)*w+std::cos(o.tiltX)*c;
         };
         local(x,y,z);local(dx,dy,dz);
+        if(isVehicle(o.type)){
+            float c=std::cos(o.yaw),s=std::sin(o.yaw),old=x;x=c*x-s*z;z=s*old+c*z;
+            old=dx;dx=c*dx-s*dz;dz=s*old+c*dz;
+        }
         if(o.type==3&&std::abs(o.doorAngle)>.0001f){
             float hx=-.55f,hz=0;for(int i=0;i<o.rotation;i++){float old=hx;hx=hz;hz=-old;}
             float a=x-hx,c=z-hz,cosine=std::cos(o.doorAngle),sine=std::sin(o.doorAngle);

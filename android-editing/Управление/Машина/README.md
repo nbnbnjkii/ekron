@@ -6,6 +6,8 @@
 
 | Файл | За что отвечает | Оригинал |
 |---|---|---|
+| [CarCamera.h](CarCamera.h) | Свободный обзор из салона, наружная и верхняя камеры с проверкой препятствий. | [Рабочий исходник](../../../sys/android/app/src/main/cpp/CarCamera.h) |
+| [SpeedometerView.kt](SpeedometerView.kt) | Спидометр фактической скорости, км/ч и передача. | [Рабочий исходник](../../../sys/android/app/src/main/java/com/example/realms/SpeedometerView.kt) |
 | [VehicleDrive.h](VehicleDrive.h) | Кривая момента двигателя, передачи, задний ход, руление и сцепление шин. | [Рабочий исходник](../../../sys/android/app/src/main/cpp/VehicleDrive.h) |
 | [VehicleAudio.kt](VehicleAudio.kt) | Процедурный звук двигателя, шин и ударов в отдельном аудиопотоке. | [Рабочий исходник](../../../sys/android/app/src/main/java/com/example/realms/VehicleAudio.kt) |
 | [CarSuspension.h](CarSuspension.h) | Четыре колеса, контакты с дорогой, пружины и амортизаторы. | [Рабочий исходник](../../../sys/android/app/src/main/cpp/CarSuspension.h) |

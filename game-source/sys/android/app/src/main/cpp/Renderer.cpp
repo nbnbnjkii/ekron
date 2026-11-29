@@ -36,6 +36,7 @@ std::atomic<float> stickRight{0},stickForward{0};
 std::atomic<float> driveSteer{0},driveThrottle{0};
 std::atomic<float> engineRpm{850},engineSkid{0},engineBump{0};
 std::atomic<bool> engineActive{false};
+std::atomic<float> vehicleKmh{0};std::atomic<int> vehicleGear{0};
 std::atomic<bool> gameplayReady{false},sprintInput{false};
 std::atomic<int> currentTool{0},currentSelection{0},currentSurface{-1},interactionAction{0},freezeState{0};
 std::atomic<int> droneMode{0};
@@ -85,11 +86,19 @@ out vec3 toEye;
 uniform float rotorAngle;
 uniform vec3 rotorPivot;
 uniform float wheelOffset;
+uniform float wheelSpin;
+uniform float wheelSteer;
+uniform vec3 wheelPivot;
 uniform bool modelPass;
 void main(){
  vec3 localPosition=position,localNormal=normal;
  if(modelPass&&abs(rotorAngle)>.0001){float c=cos(rotorAngle),s=sin(rotorAngle);mat3 rotation=mat3(c,0.,-s,0.,1.,0.,s,0.,c);localPosition=rotorPivot+rotation*(position-rotorPivot);localNormal=rotation*normal;}
- if(modelPass)localPosition.y+=wheelOffset;
+ if(modelPass){
+  float c=cos(wheelSpin),s=sin(wheelSpin);mat3 spin=mat3(c,s,0.,-s,c,0.,0.,0.,1.);
+  c=cos(wheelSteer);s=sin(wheelSteer);mat3 steer=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
+  localPosition=wheelPivot+steer*spin*(localPosition-wheelPivot);localPosition.y+=wheelOffset;
+  localNormal=steer*spin*localNormal;
+ }
  vec3 p=(objectTransform*vec4(localPosition,1.0)).xyz-eye;
  float cy=cos(angles.x),sy=sin(angles.x),cp=cos(angles.y),sp=sin(angles.y);
  vec3 q=vec3(cy*p.x-sy*p.z,p.y,sy*p.x+cy*p.z);
@@ -258,7 +267,8 @@ extern "C" JNIEXPORT jfloatArray JNICALL Java_com_example_realms_MainActivity_na
  auto result=env->NewFloatArray(5);if(result)env->SetFloatArrayRegion(result,0,5,values);return result;
 }
 extern "C" JNIEXPORT jfloatArray JNICALL Java_com_example_realms_MainActivity_nativeStatus(JNIEnv *env,jobject){
- std::array<float,15> values{};{std::lock_guard<std::mutex> lock(snapshotMutex);std::copy(snapshot.begin(),snapshot.end(),values.begin());}
+ std::array<float,18> values{};
+ values[15]=vehicleKmh.load();values[16]=engineActive.load()?1.f:0.f;values[17]=float(vehicleGear.load());{std::lock_guard<std::mutex> lock(snapshotMutex);std::copy(snapshot.begin(),snapshot.end(),values.begin());}
  values[13]=float(droneMode.load());
  values[14]=float(thirdPerson.load());
  values[12]=float(freezeState.load());
@@ -385,7 +395,7 @@ void Renderer::uploadDynamic(const std::vector<sandbox::MeshVertex>&vertices){
 }
 void Renderer::resetInput(){verticalInput=0;leftId_=rightId_=-1;moveX_=moveY_=0;last_=std::chrono::steady_clock::now();}
 void Renderer::handleInput(){
- std::vector<int> pending;{std::lock_guard<std::mutex> lock(commandMutex);pending.swap(commands);if(gameplayReady){if(drone_.mode==sandbox::FpvDrone::Flying)drone_.look(lookDx,lookDy);else if(!drone_.piloting()){world_.yaw-=lookDx*.004f;world_.pitch=std::clamp(world_.pitch-lookDy*.004f,-1.3f,1.3f);}}lookDx=lookDy=0;}
+ std::vector<int> pending;{std::lock_guard<std::mutex> lock(commandMutex);pending.swap(commands);if(gameplayReady){if(drone_.mode==sandbox::FpvDrone::Flying)drone_.look(lookDx,lookDy);else if(seatedCar_>=0)carView_.look(lookDx,lookDy,carChase_);else if(!drone_.piloting()){world_.yaw-=lookDx*.004f;world_.pitch=std::clamp(world_.pitch-lookDy*.004f,-1.3f,1.3f);}}lookDx=lookDy=0;}
  if(!gameplayReady){pending.clear();resetInput();drone_.leave();droneThrottle=droneYawInput=dronePitchInput=droneRollInput=0;}
  if(roadJob_.valid()&&roadJob_.wait_for(std::chrono::seconds(0))==std::future_status::ready){
   auto point=roadJob_.get();if(point){world_.x=(*point)[0];world_.z=(*point)[1];
@@ -443,7 +453,7 @@ void Renderer::handleInput(){
    }else if(!tools_.holding()){
     int target=sandbox::interactionTarget(world_,*city_.scene().collision);
     if(target>=0){auto&o=world_.objects[target];if(o.type==3)o.doorTarget=o.doorTarget>.5f?0:1.57079633f;
-     else{tools_.cancel(world_);seatedCar_=target;seatFrom_={world_.x,world_.y,world_.z};seatTime_=0;carWasAnchored_=o.anchored;o.anchored=true;o.vx=o.vy=o.vz=0;flying_=false;world_.yaw=o.yaw+(o.type==7?3.14159265f:-1.57079633f);world_.pitch=0;resetInput();}}
+     else{tools_.cancel(world_);seatedCar_=target;carView_.reset(o.yaw);seatFrom_={world_.x,world_.y,world_.z};seatTime_=0;carWasAnchored_=o.anchored;o.anchored=true;o.vx=o.vy=o.vz=0;flying_=false;world_.yaw=o.yaw+(o.type==7?3.14159265f:-1.57079633f);world_.pitch=0;resetInput();}}
    }
    continue;
   }
@@ -557,13 +567,13 @@ void Renderer::render(){
    o.drive.impact=0;
    if(o.drive.enabled){o.anchored=false;o.awake=true;o.restTime=0;}
   }
-  engineActive=false;
+  engineActive=false;vehicleKmh=0;vehicleGear=0;
   const float previousVy=seatedCar_>=0&&size_t(seatedCar_)<world_.objects.size()?world_.objects[seatedCar_].vy:0;
   size_t objectCountBefore=world_.objects.size();
   bool moving=dynamics_.update(world_,*city_.scene().collision,dt,tools_.held,city_.scene().minimum,city_.scene().maximum,&tools_.held,&seatedCar_);
   if(seatedCar_>=0&&size_t(seatedCar_)<world_.objects.size()){
    const auto &o=world_.objects[seatedCar_];engineActive=sandbox::isVehicle(o.type);
-   engineRpm=o.drive.rpm;engineSkid=o.drive.slip;
+   engineRpm=o.drive.rpm;engineSkid=o.drive.slip;vehicleKmh=std::hypot(o.vx,o.vz)*3.6f;vehicleGear=o.drive.reverse?-1:o.drive.gear+1;
    float bump=std::clamp(std::max(o.drive.impact,std::max(0.f,std::abs(o.vy-previousVy)-.8f))/8.f,0.f,1.f);
    engineBump=std::max(engineBump.load(),bump);
   }
@@ -583,11 +593,18 @@ void Renderer::render(){
   if(doorsMoved)rebuildBuiltCollision();
   if(seatedCar_>=0&&size_t(seatedCar_)<world_.objects.size()){
    auto &car=world_.objects[seatedCar_];
-   const float c=std::cos(car.yaw),s=std::sin(car.yaw);
    auto seat=sandbox::driverSeat(car);seatTime_=std::min(1.f,seatTime_+dt/.65f);float t=seatTime_*seatTime_*(3-2*seatTime_);auto p=seatFrom_+(seat-seatFrom_)*t;
-   // Both cameras look along the nose: camera yaw = car yaw - 90deg.
-   if(carChase_){world_.x=p.x-c*4.f;world_.y=p.y+1.2f;world_.z=p.z+s*4.f;world_.yaw=car.yaw-1.57079632679f;world_.pitch=-.12f;}
-   else{world_.x=p.x;world_.y=p.y;world_.z=p.z;world_.yaw=car.yaw-1.57079632679f;world_.pitch=0.f;}
+   auto cast=[&](physics::Vec3 origin,physics::Vec3 direction,float limit){
+    physics::CollisionMesh::RayHit hit;
+    if(city_.scene().collision->raycast(origin,direction,limit,hit))limit=hit.distance;
+    for(size_t i=0;i<world_.objects.size();++i)if(int(i)!=seatedCar_&&!world_.objects[i].destroyed){
+     auto box=sandbox::World::bounds(world_.objects[i]);float reach=limit+(box.w+box.h+box.d)*.5f;
+     if(std::abs(box.x-origin.x)>reach||std::abs(box.y-origin.y)>reach||std::abs(box.z-origin.z)>reach)continue;
+     limit=std::min(limit,sandbox::World::rayDistance(world_.objects[i],origin.x,origin.y,origin.z,direction.x,direction.y,direction.z,limit));
+    }return limit;
+   };
+   auto view=carView_.pose(p,car.yaw,carChase_,cast);
+   world_.x=view.eye.x;world_.y=view.eye.y;world_.z=view.eye.z;world_.yaw=view.yaw;world_.pitch=view.pitch;
   }
  }
  if(gameplayReady&&seatedCar_<0&&!drone_.piloting()){if(flying_)city::fly(world_,stickRight.load(),stickForward.load(),verticalInput.load(),dt);
@@ -688,8 +705,8 @@ void Renderer::render(){
   auto x=rotate({1,0,0}),y=rotate({0,1,0}),z=rotate({0,0,1}),t=target-rotate(source);
   float matrix[16]={x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,t.x,t.y,t.z,1};
   glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,matrix);
-  std::array<float,4> offsets{};if(!hologram&&!held)for(int i=0;i<4;++i)offsets[i]=o.wheels[i].offset;
-  model.draw(program_,sortEye.x,sortEye.z,hologram,0,&offsets);
+  std::array<float,4> offsets{},spins{};if(!hologram&&!held)for(int i=0;i<4;++i){offsets[i]=o.wheels[i].offset;spins[i]=o.wheels[i].spin;}
+  model.draw(program_,sortEye.x,sortEye.z,hologram,0,&offsets,&spins,hologram||held?0:o.drive.steer);
  };
  // Both displays render the same world snapshot, but with independent cameras.
  // No physics update, player HUD, remote viewmodel or drone self-mesh in feed.
@@ -719,10 +736,22 @@ void Renderer::render(){
  glUniform1f(glGetUniformLocation(program_,"cameraRoll"),viewRoll);
  glUniform3f(glGetUniformLocation(program_,"eye"),cameraEye.x,cameraEye.y,cameraEye.z);glUniform2f(glGetUniformLocation(program_,"angles"),cameraYaw,cameraPitch);glUniform1f(glGetUniformLocation(program_,"aspect"),float(viewWidth)/viewHeight);
  size_t worldVertexCount=vertices.size();
- if(seatedCar_<0&&physics::length(cameraEye-physics::Vec3{world_.x,world_.y,world_.z})>.65f)playerView_.append(vertices,{world_.x,world_.y,world_.z},crouched_,prone_,flying_?0:player_.eyeHeight());
+ const int bodyTool=drone_.piloting()?4:int(tools_.tool);
+ const bool bodyVisible=seatedCar_<0&&physics::length(cameraEye-physics::Vec3{world_.x,world_.y,world_.z})>.65f;
+ if(bodyVisible)playerView_.append(vertices,{world_.x,world_.y,world_.z},crouched_,prone_,flying_?0:player_.eyeHeight(),bodyTool);
  uploadDynamic(vertices);
  vertices.resize(worldVertexCount);
  city_.draw(program_,cameraEye.x,cameraEye.z);
+ if(bodyVisible&&bodyTool==4&&remote_.ready()){
+  auto anchor=playerView_.remoteAnchor({world_.x,world_.y,world_.z},crouched_,prone_,flying_?0:player_.eyeHeight());
+  auto rotate=[&](physics::Vec3 p){float angle=prone_?-1.45f:0.f,y=std::cos(angle)*p.y-std::sin(angle)*p.z,z=std::sin(angle)*p.y+std::cos(angle)*p.z,c=std::cos(playerView_.bodyYaw),s=std::sin(playerView_.bodyYaw);return physics::Vec3{c*p.x+s*z,y,-s*p.x+c*z};};
+  auto lo=remote_.scene().minimum,hi=remote_.scene().maximum;
+  physics::Vec3 center{(lo[0]+hi[0])*.5f,(lo[1]+hi[1])*.5f,(lo[2]+hi[2])*.5f};
+  auto x=rotate({1,0,0}),y=rotate({0,1,0}),z=rotate({0,0,1}),t=anchor-rotate(center);
+  float matrix[16]={x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,t.x,t.y,t.z,1};
+  glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,matrix);remote_.draw(program_,cameraEye.x,cameraEye.z);
+  glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,identity);
+ }
 
  for(size_t i=0;i<world_.objects.size();i++)if(sandbox::isVehicle(world_.objects[i].type))drawCar(world_.objects[i],int(i)==tools_.held,false,cameraEye);
  militaryEffects_.draw(cameraEye.x,cameraEye.y,cameraEye.z,cameraYaw,cameraPitch,viewRoll,viewWidth,viewHeight);
@@ -755,16 +784,18 @@ void Renderer::render(){
  }
  // Viewmodel uses camera-local coordinates and its own depth range, not a
  // world object: it cannot collide with a wall or drift when looking around.
- if(gameplayReady&&tools_.tool==sandbox::HandTool::DRONE_REMOTE&&remote_.ready()&&!drone_.piloting()&&seatedCar_<0&&playerView_.mix<.01f){
+ if(gameplayReady&&tools_.tool!=sandbox::HandTool::HAND_EMPTY&&!drone_.piloting()&&seatedCar_<0&&playerView_.mix<.01f){
   glClear(GL_DEPTH_BUFFER_BIT);
-  glUniform1f(glGetUniformLocation(program_,"cameraRoll"),0);
-  glUniform3f(glGetUniformLocation(program_,"eye"),0,0,0);
-  glUniform2f(glGetUniformLocation(program_,"angles"),0,0);
-  const auto&lo=remote_.scene().minimum;const auto&hi=remote_.scene().maximum;
-  float x=-(lo[0]+hi[0])*.5f,y=-.18f-(lo[1]+hi[1])*.5f,z=-.55f-(lo[2]+hi[2])*.5f;
-  float transform[16]={1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1};
-  glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,transform);
-  remote_.draw(program_,0,0);
+  glUniform1f(glGetUniformLocation(program_,"cameraRoll"),0);glUniform3f(glGetUniformLocation(program_,"eye"),0,0,0);glUniform2f(glGetUniformLocation(program_,"angles"),0,0);
+  glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,identity);
+  glUniform1i(glGetUniformLocation(program_,"modelPass"),0);textures_.bind();
+  std::vector<Vertex> arms;sandbox::appendFirstPersonArms(arms,int(tools_.tool));uploadDynamic(arms);
+  if(tools_.tool==sandbox::HandTool::DRONE_REMOTE&&remote_.ready()){
+   const auto&lo=remote_.scene().minimum;const auto&hi=remote_.scene().maximum;
+   float x=-(lo[0]+hi[0])*.5f,y=-.18f-(lo[1]+hi[1])*.5f,z=-.55f-(lo[2]+hi[2])*.5f;
+   float transform[16]={1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1};
+   glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,transform);remote_.draw(program_,0,0);
+  }
  }
  // A native UI monitor above the controller, using a scissored second view.
  // This avoids readback/Bitmap copies and never samples the player's camera.

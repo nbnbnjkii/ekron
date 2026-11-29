@@ -4,6 +4,7 @@
 namespace sandbox {
 // Native adaptation of tools/vehicle-reference/src/drive/vehicle.ts.
 // Coordinates: nose +X, yaw turns towards -Z; units metres / seconds / newtons.
+inline constexpr float kCarForwardLimit=50.f/3.6f,kCarReverseLimit=12.f/3.6f;
 struct VehicleDrive {
  float throttle=0,steerInput=0,steer=0,rpm=850,shiftTime=0;
  float slip=0,impact=0;
@@ -50,11 +51,16 @@ inline void stepVehicleDrive(VehicleDrive &d,float &vx,float &vz,float &yaw,floa
  // Automatic low-range torque below walking speed; never bypass tyre grip.
  const float crawl=1+2.5f*std::clamp((2.f-std::abs(speed))/1.2f,0.f,1.f);
  drive*=crawl;
+ // Civilian off-roader: softer road acceleration, smooth governor, preserved crawl torque.
+ drive*=1-.35f*std::clamp((std::abs(speed)-2.f)/3.f,0.f,1.f);
+ const float limit=d.reverse?kCarReverseLimit:kCarForwardLimit;
+ drive*=std::clamp((limit-std::abs(speed))/1.5f,0.f,1.f);
  drive=std::clamp(drive,-grip,grip);
  const float resistance=mass*9.81f*.022f+.45f*speed*speed;
  const float stop=(brake*mass*9.81f+resistance)*dt/mass;
  speed+=drive/mass*dt;
  speed=std::copysign(std::max(0.f,std::abs(speed)-stop),speed);
+ speed=std::clamp(speed,-kCarReverseLimit,kCarForwardLimit);
  // Friction ellipse: acceleration leaves less lateral grip, unlike independent damping.
  const float available=std::sqrt(std::max(0.f,grip*grip-drive*drive));
  const float lateralImpulse=std::clamp(-lateral*mass,-available*dt,available*dt);

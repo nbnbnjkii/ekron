@@ -161,6 +161,7 @@ class MainActivity : GameActivity() {
     private val materialNames=arrayOf("Дерево","Бетон","Кирпич","Металл")
     private var selected = 0
     private val handler = Handler(Looper.getMainLooper())
+    private lateinit var speedometer: SpeedometerView
     private lateinit var coordinates: TextView
     private lateinit var flight: Button
     private lateinit var loading: LinearLayout
@@ -173,6 +174,11 @@ class MainActivity : GameActivity() {
             val sound=nativeVehicleSound()
             if(sound.size==5)vehicleAudio.update(active&&!paused&&sound[0]>.5f&&!getSharedPreferences("settings",0).getBoolean("muted",false),sound[1],sound[2],sound[3],sound[4])
             val state = nativeStatus()
+            if(::speedometer.isInitialized){
+                val driving=state.size>=18&&state[16]>.5f&&active&&!paused&&lobby==null
+                speedometer.visibility=if(driving)View.VISIBLE else View.GONE
+                if(driving)speedometer.update(state[15],state[17].toInt())
+            }
             if (state.size >= 6) {
                 if(state.size >= 8) {
                     val confirmed=HandTool.values().getOrElse(state[7].toInt()) { HandTool.HAND_EMPTY }
@@ -298,6 +304,8 @@ class MainActivity : GameActivity() {
         overlay.addView(lookArea,FrameLayout.LayoutParams(-1,-1))
         weapon=ToolArtView(this,true).apply { visibility=View.GONE }
         overlay.addView(weapon,FrameLayout.LayoutParams(dp(200),dp(125),Gravity.BOTTOM or Gravity.END).apply { rightMargin=dp(125);bottomMargin=dp(78) })
+        speedometer=SpeedometerView(this).apply { visibility=View.GONE }
+        overlay.addView(speedometer,FrameLayout.LayoutParams(dp(176),dp(86),Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin=dp(14) })
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -514,7 +522,7 @@ class MainActivity : GameActivity() {
         ControlEditorView.apply(hud,if(droneState in 3..5)"drone" else if(interactionCode==4)"car" else "player")
         sprintControl.visibility=if(interactionCode==4)View.GONE else View.VISIBLE
         weapon.tool=toolsState.tool
-        weapon.visibility=if(toolsState.viewmodelVisible&&interactionCode!=4)View.VISIBLE else View.GONE
+        weapon.visibility=View.GONE // First-person hands/tools now render in native 3D, not a second 2D overlay.
         // Jump/crouch sit on top of the drive stick corner; hide them while driving.
         if(::movementControls.isInitialized)movementControls.visibility=if(interactionCode!=4)View.VISIBLE else View.GONE
         updateSelectedIcon()
@@ -603,6 +611,7 @@ class MainActivity : GameActivity() {
     private fun setPaused(value: Boolean) {
         if(::toolWheel.isInitialized)toolWheel.cancel()
         closePopup();setSprint(false);paused=value;if(::joystick.isInitialized)joystick.reset();lookArea.reset();if(::driveStick.isInitialized)driveStick.reset();weapon.running=!value && active;nativeVertical(0f)
+        if(value&&::speedometer.isInitialized)speedometer.visibility=View.GONE
         nativeReady(worldReady && active && !paused)
     }
     private fun showPauseMenu() { showLobby() }

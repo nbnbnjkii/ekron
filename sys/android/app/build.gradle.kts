@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.realms"
         minSdk = 30
         targetSdk = 34
-        versionCode = 68
-        versionName = "0.68-uaz-suspension"
+        versionCode = 69
+        versionName = "0.69-car-camera-hands"
         externalNativeBuild {
             cmake { cppFlags += "-std=c++17" }
         }
