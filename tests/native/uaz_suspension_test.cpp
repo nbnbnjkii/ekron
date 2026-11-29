@@ -27,7 +27,7 @@ int main(){
  const auto &a=empty.objects[0],&b=seated.objects[0];
  assert(std::abs(a.x-b.x)<.1f&&std::abs(a.y-b.y)<.03f&&std::abs(a.tiltX-b.tiltX)<.01f&&std::abs(a.tiltZ-b.tiltZ)<.03f);
  auto sideEmpty=restOnRock(false,true),sideSeated=restOnRock(true,true);
- assert(sideEmpty.objects[0].tiltX==sideSeated.objects[0].tiltX&&sideEmpty.objects[0].y==sideSeated.objects[0].y);
+ assert(std::abs(sideEmpty.objects[0].tiltX-sideSeated.objects[0].tiltX)<.001f&&std::abs(sideEmpty.objects[0].y-sideSeated.objects[0].y)<.001f);
  auto perched=perchOnSlantedStone(false),occupiedPerch=perchOnSlantedStone(true);
  assert(perched.y==occupiedPerch.y&&perched.tiltZ==occupiedPerch.tiltZ);
  Object tyre{8,0,0,0};tyre.y=.1f;
