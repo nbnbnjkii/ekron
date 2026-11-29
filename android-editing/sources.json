@@ -22,12 +22,12 @@
   {
     "copy": "Управление/Общее/Renderer.cpp",
     "source": "sys/android/app/src/main/cpp/Renderer.cpp",
-    "sha256": "f483840eaf2b1aff592629c2414f70938d4187d083c98d0abadbf89a10ede182"
+    "sha256": "2af239caada05804f1f1ba66a502b8de5e10a07336178f01c28c519a4b5ad8b1"
   },
   {
     "copy": "Управление/Общее/Renderer.h",
     "source": "sys/android/app/src/main/cpp/Renderer.h",
-    "sha256": "d5b6da6e8c041fd65d1d973cafa91407c080e07adfbfb023db89fe001fc9cfd0"
+    "sha256": "c6d4e23e0335074acef98c8c68cbb01e75bdd25e255c94556031c3f4d1948aee"
   },
   {
     "copy": "Управление/Игрок/PlayerPhysics.h",
@@ -97,7 +97,7 @@
   {
     "copy": "Управление/Машина/CarSuspension.h",
     "source": "sys/android/app/src/main/cpp/CarSuspension.h",
-    "sha256": "1140736c1e30fb3917366c56b3b0f2d93a561eb4f27978491cc8068155d0c031"
+    "sha256": "574535b8009b9e95c39506341e1fffb6e68d1ae38374fb17a755c1fcd9daaa10"
   },
   {
     "copy": "Управление/Машина/CarTraversal.h",
@@ -107,12 +107,12 @@
   {
     "copy": "Управление/Машина/ObjectDynamics.h",
     "source": "sys/android/app/src/main/cpp/ObjectDynamics.h",
-    "sha256": "0bc8dfeb2920bc7373875cea6dacca8fb3bd51a77bd38f30ee70103675d1b96c"
+    "sha256": "1245bc75a0a9da79109bf5224146478b2025eb945e36667e101d30662128312d"
   },
   {
     "copy": "Управление/Машина/CityDepenetration.h",
     "source": "sys/android/app/src/main/cpp/CityDepenetration.h",
-    "sha256": "91b998387e4c469bd14a15b3eb36d69e149d268c6d3cffbd618c888e72a0b075"
+    "sha256": "f48fd57c7e24faf220a1ab0ae94c86bf13b13a4b0bcb20c3fabf6bbfbf2f4e1e"
   },
   {
     "copy": "Управление/Машина/Interaction.h",

@@ -44,7 +44,7 @@ bool GltfRenderer::uploadStep(std::string &log){
         const auto&batch=scene_.batches[nextBatch_++];
         if(batch.vertices.empty())return false;Mesh mesh;mesh.count=static_cast<GLsizei>(batch.vertices.size());mesh.material=batch.material;
         for(const auto&v:batch.vertices){mesh.x+=v.x/mesh.count;mesh.z+=v.z/mesh.count;}
-        mesh.rotor=batch.rotor;
+        mesh.rotor=batch.rotor;mesh.wheel=batch.wheel;
         if(mesh.rotor){std::array<float,3> lo{1e9f,1e9f,1e9f},hi{-1e9f,-1e9f,-1e9f};for(const auto&v:batch.vertices){std::array<float,3> p{v.x,v.y,v.z};for(int k=0;k<3;k++){lo[k]=std::min(lo[k],p[k]);hi[k]=std::max(hi[k],p[k]);}}for(int k=0;k<3;k++)mesh.pivot[k]=(lo[k]+hi[k])*.5f;}
         glGenVertexArrays(1,&mesh.vao);glGenBuffers(1,&mesh.vbo);glBindVertexArray(mesh.vao);glBindBuffer(GL_ARRAY_BUFFER,mesh.vbo);
         glBufferData(GL_ARRAY_BUFFER,batch.vertices.size()*sizeof(Vertex),batch.vertices.data(),GL_STATIC_DRAW);
@@ -64,7 +64,7 @@ bool GltfRenderer::uploadStep(std::string &log){
     for(auto&batch:scene_.batches)std::vector<Vertex>().swap(batch.vertices);
     return ready();
 }
-void GltfRenderer::draw(GLuint program,float eyeX,float eyeZ,bool hologram,float rotorAngle){
+void GltfRenderer::draw(GLuint program,float eyeX,float eyeZ,bool hologram,float rotorAngle,const std::array<float,4>*wheelOffsets){
     if(!ready())return;
     glUniform1i(glGetUniformLocation(program,"modelPass"),1);glUniform1i(glGetUniformLocation(program,"modelAlbedo"),1);
     glActiveTexture(GL_TEXTURE1);glVertexAttrib3f(1,1,1,1);glVertexAttrib1f(4,4);
@@ -72,6 +72,7 @@ void GltfRenderer::draw(GLuint program,float eyeX,float eyeZ,bool hologram,float
     auto blended=[&](const Mesh&m){return m.material>=0&&size_t(m.material)<scene_.materials.size()&&scene_.materials[m.material].alphaMode==2;};
     std::stable_sort(order.begin(),order.end(),[&](size_t a,size_t b){const auto&ma=meshes_[a],&mb=meshes_[b];if(blended(ma)!=blended(mb))return !blended(ma);return blended(ma)&&std::hypot(ma.x-eyeX,ma.z-eyeZ)>std::hypot(mb.x-eyeX,mb.z-eyeZ);});
     for(size_t i:order){const auto&mesh=meshes_[i];Material fallback;const auto &material=mesh.material>=0&&size_t(mesh.material)<scene_.materials.size()?scene_.materials[mesh.material]:fallback;
+        glUniform1f(glGetUniformLocation(program,"wheelOffset"),wheelOffsets&&mesh.wheel>=0?(*wheelOffsets)[mesh.wheel]:0);
         glUniform1f(glGetUniformLocation(program,"rotorAngle"),mesh.rotor?(mesh.pivot[0]*mesh.pivot[2]>0?-rotorAngle:rotorAngle):0);
         glUniform3fv(glGetUniformLocation(program,"rotorPivot"),1,mesh.pivot.data());
         glUniform1f(glGetUniformLocation(program,"modelRoughness"),material.roughness);
@@ -82,6 +83,7 @@ void GltfRenderer::draw(GLuint program,float eyeX,float eyeZ,bool hologram,float
         // Reflected/baked scene nodes and double-sided walls are rendered without culling.
         glDisable(GL_CULL_FACE);glBindVertexArray(mesh.vao);glDrawArrays(GL_TRIANGLES,0,mesh.count);
     }
+    glUniform1f(glGetUniformLocation(program,"wheelOffset"),0);
     glDisable(GL_BLEND);glDepthMask(GL_TRUE);glActiveTexture(GL_TEXTURE0);glUniform1i(glGetUniformLocation(program,"modelPass"),0);
 }
 void GltfRenderer::release(){for(auto&m:meshes_){if(m.vbo)glDeleteBuffers(1,&m.vbo);if(m.vao)glDeleteVertexArrays(1,&m.vao);}meshes_.clear();if(!textures_.empty()){auto owned=textures_;std::sort(owned.begin(),owned.end());owned.erase(std::unique(owned.begin(),owned.end()),owned.end());glDeleteTextures(static_cast<GLsizei>(owned.size()),owned.data());}textures_.clear();scene_=Scene{};uploading_=false;}

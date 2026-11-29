@@ -52,6 +52,13 @@ inline bool solveCityContactVelocities(Object&o,const physics::CollisionMesh&mes
    // Contact skin must not turn the vertical side of a rock *below* the
    // chassis into a wall once the car has already climbed onto its top.
    float lowest=frame.p[0].y;for(auto p:frame.p)lowest=std::min(lowest,p.y);
+   // On a tilted chassis the lowest corner may be on the opposite axle.
+   // Test the bottom plane at this contact, not that distant low corner.
+   if(isVehicle(o.type)&&frame.axes[1].y>.55f){
+    auto origin=frame.p[0],up=frame.axes[1];
+    float localBottom=origin.y-(up.x*(contact.point.x-origin.x)+up.z*(contact.point.z-origin.z))/up.y;
+    lowest=std::max(lowest,localBottom);
+   }
    if(std::max({t.a.y,t.b.y,t.c.y})<lowest-.001f)return;
    wall=true;
   }

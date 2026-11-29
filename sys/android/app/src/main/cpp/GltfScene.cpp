@@ -198,6 +198,9 @@ bool Scene::load(const std::string &path,const ReadFile &read,std::string &diagn
     std::optional<Access> normals,uv,indices,colors;if(p.attributes.count("COLOR_0"))colors.emplace(model,p.attributes.at("COLOR_0"));if(p.attributes.count("NORMAL"))normals.emplace(model,p.attributes.at("NORMAL"));if(p.attributes.count("TEXCOORD_0"))uv.emplace(model,p.attributes.at("TEXCOORD_0"));if(p.indices>=0)indices.emplace(model,p.indices);
     size_t count=indices?indices->a.count:positions.a.count;if(count%3||vertexCount+count>6000000)throw std::runtime_error("Invalid or excessive triangle count");vertexCount+=count;
     Batch batch;batch.rotor=options.animateRotors&&(index==16||index==18||index==20||index==22);
+    // Original supplied UAZ: meshes 55..64 belong to Wheel old / Wheel.003.
+    // Spare wheel (51..52), guards and body remain rigid and untouched.
+    batch.vehicleTyres=options.animateVehicleWheels&&node.mesh>=55&&node.mesh<=64;
     if(options.level)for(const char*wire:{"Plane.009_","Plane.010_","Plane.011_","Plane.012_","Plane.013_","Plane.014_","Plane.015_"})if(node.name.rfind(wire,0)==0)batch.decorativeWire=true;
     batch.material=p.material;batch.vertices.reserve(count);
     Material original=batch.material>=0?result.materials.at(batch.material):Material{};
@@ -229,7 +232,23 @@ bool Scene::load(const std::string &path,const ReadFile &read,std::string &diagn
   int scene=model.defaultScene>=0?model.defaultScene:0;for(int node:model.scenes.at(scene).nodes)visit(node,identity());
   if(!std::isfinite(options.targetExtent)||options.targetExtent<=0||!std::isfinite(options.x)||!std::isfinite(options.z)||!std::isfinite(options.y)||!std::isfinite(options.yaw))throw std::runtime_error("Invalid scene placement options");
   if(options.progress)options.progress(50);
-  prepare(result,options);*this=std::move(result);diagnostics+="Loaded "+std::to_string(vertexCount/3)+" triangles, "+std::to_string(materials.size())+" materials, "+std::to_string(colliders.size())+" boxes, "+std::to_string(wallSegments.size())+" thin wall segments.\n";return true;
+  prepare(result,options);
+  if(options.animateVehicleWheels){std::vector<Batch> split;
+   for(auto &batch:result.batches){if(!batch.vehicleTyres){split.push_back(std::move(batch));continue;}
+    Batch rigid;rigid.material=batch.material;
+    std::array<Batch,4> wheels;for(int i=0;i<4;++i){wheels[i].material=batch.material;wheels[i].wheel=i;}
+    for(size_t v=0;v<batch.vertices.size();v+=3){float x=0,y=0,z=0;
+     for(size_t k=v;k<v+3;++k){x+=batch.vertices[k].x;y+=batch.vertices[k].y;z+=batch.vertices[k].z;}
+     // The old-wheel mesh also contains a high rear spare. Keep it rigid.
+     if(y/3>.82f||x/3< -1.6f||std::abs(z/3)<.5f){rigid.vertices.insert(rigid.vertices.end(),batch.vertices.begin()+v,batch.vertices.begin()+v+3);continue;}
+     const int i=(x>=0?2:0)+(z>=0?1:0);
+     wheels[i].vertices.insert(wheels[i].vertices.end(),batch.vertices.begin()+v,batch.vertices.begin()+v+3);
+    }
+    if(!rigid.vertices.empty())split.push_back(std::move(rigid));
+    for(auto &wheel:wheels)if(!wheel.vertices.empty())split.push_back(std::move(wheel));
+   }result.batches=std::move(split);
+  }
+  *this=std::move(result);diagnostics+="Loaded "+std::to_string(vertexCount/3)+" triangles, "+std::to_string(materials.size())+" materials, "+std::to_string(colliders.size())+" boxes, "+std::to_string(wallSegments.size())+" thin wall segments.\n";return true;
  }catch(const std::exception&e){diagnostics+="glTF load failed: "+std::string(e.what());return false;}
 }
 }

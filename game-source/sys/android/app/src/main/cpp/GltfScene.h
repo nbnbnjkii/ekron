@@ -28,11 +28,12 @@ inline size_t sharedTextureOwner(const std::vector<Material>&materials,size_t in
  for(size_t j=0;j<index;j++){const auto&p=materials[j];if(p.image==m.image&&p.wrapS==m.wrapS&&p.wrapT==m.wrapT)return j;}
  return index;
 }
-struct Batch { std::vector<Vertex> vertices;int material=-1;bool decorativeWire=false;bool rotor=false; };
+struct Batch { std::vector<Vertex> vertices;int material=-1;bool decorativeWire=false;bool rotor=false;int wheel=-1;bool vehicleTyres=false; };
 struct LoadOptions {
     // CPU loading milestones; optional, called on the loading worker.
     std::function<void(int)> progress;
     bool animateRotors=false;
+    bool animateVehicleWheels=false; // Exact original UAZ mesh primitives, not spatial body guesses.
     bool level=true;
     bool buildPhysics=true;
     float targetExtent=80.f;
