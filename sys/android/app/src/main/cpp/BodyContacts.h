@@ -52,7 +52,7 @@ struct ContactMaterial {
  float staticFriction=.7f,dynamicFriction=.5f,restitution=.1f;
 };
 inline ContactMaterial contactMaterial(const Object&o){
- if(o.type==8)return {.9f,.7f,.05f};
+ if(isVehicle(o.type))return {.9f,.7f,.05f};
  if(o.type==11)return {.6f,.4f,.1f};
  return {};
 }

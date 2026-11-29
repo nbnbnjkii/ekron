@@ -35,6 +35,8 @@ class MainActivity : GameActivity() {
     private var active = false
     private var introFinished = false
     private external fun nativeCommand(command: Int)
+    private external fun nativeVehicleSound(): FloatArray
+    private val vehicleAudio=VehicleAudio()
     private external fun nativeStatus(): FloatArray
     private external fun nativeVertical(value: Float)
     private external fun nativeDroneInput(throttle:Float,yaw:Float,pitch:Float,roll:Float)
@@ -168,6 +170,8 @@ class MainActivity : GameActivity() {
     private var latest = floatArrayOf(0f, 1.7f, 0f)
     private val poll = object : Runnable {
         override fun run() {
+            val sound=nativeVehicleSound()
+            if(sound.size==5)vehicleAudio.update(active&&!paused&&sound[0]>.5f&&!getSharedPreferences("settings",0).getBoolean("muted",false),sound[1],sound[2],sound[3],sound[4])
             val state = nativeStatus()
             if (state.size >= 6) {
                 if(state.size >= 8) {
@@ -647,6 +651,7 @@ class MainActivity : GameActivity() {
     override fun onResume() {
         super.onResume()
         active = true
+        vehicleAudio.start()
         try { player?.start() } catch (_: IllegalStateException) {}
         if (::coordinates.isInitialized) { handler.removeCallbacks(poll); handler.post(poll) }
     }
@@ -656,6 +661,7 @@ class MainActivity : GameActivity() {
         closePopup();weapon.running=false
         setSprint(false)
         active = false; nativeReady(false)
+        vehicleAudio.stop()
         if (::joystick.isInitialized) joystick.reset();if (::driveStick.isInitialized) driveStick.reset();if (::lookArea.isInitialized)lookArea.reset()
         try { player?.pause() } catch (_: IllegalStateException) {}
         handler.removeCallbacks(poll); nativeVertical(0f)
@@ -673,7 +679,7 @@ class MainActivity : GameActivity() {
         if(worldReady){showLobby();return}
         super.onBackPressed()
     }
-    override fun onDestroy() { catalogExecutor.shutdownNow();nativeReady(false); player?.release(); player = null; handler.removeCallbacks(poll); super.onDestroy() }
+    override fun onDestroy() { vehicleAudio.stop();catalogExecutor.shutdownNow();nativeReady(false); player?.release(); player = null; handler.removeCallbacks(poll); super.onDestroy() }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemUi() else { setSprint(false);nativeVertical(0f); if (::joystick.isInitialized) joystick.reset();if (::driveStick.isInitialized) driveStick.reset();if (::lookArea.isInitialized)lookArea.reset() }

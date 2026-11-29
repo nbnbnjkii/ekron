@@ -34,6 +34,8 @@ std::atomic<int> loadStage{0},debugNotice{0},loadPercent{0};
 std::atomic<float> verticalInput{0};
 std::atomic<float> stickRight{0},stickForward{0};
 std::atomic<float> driveSteer{0},driveThrottle{0};
+std::atomic<float> engineRpm{850},engineSkid{0},engineBump{0};
+std::atomic<bool> engineActive{false};
 std::atomic<bool> gameplayReady{false},sprintInput{false};
 std::atomic<int> currentTool{0},currentSelection{0},currentSurface{-1},interactionAction{0},freezeState{0};
 std::atomic<int> droneMode{0};
@@ -248,6 +250,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_example_realms_MainActivity_nativeCom
  std::lock_guard<std::mutex> lock(commandMutex);if(commands.size()<64)commands.push_back(command);
 }
 
+extern "C" JNIEXPORT jfloatArray JNICALL Java_com_example_realms_MainActivity_nativeVehicleSound(JNIEnv *env,jobject){
+ const bool enabled=gameplayReady&&!lobbyVisible&&engineActive.load();
+ const float values[5]={enabled?1.f:0.f,engineRpm.load(),driveThrottle.load(),engineSkid.load(),engineBump.exchange(0)};
+ auto result=env->NewFloatArray(5);if(result)env->SetFloatArrayRegion(result,0,5,values);return result;
+}
 extern "C" JNIEXPORT jfloatArray JNICALL Java_com_example_realms_MainActivity_nativeStatus(JNIEnv *env,jobject){
  std::array<float,15> values{};{std::lock_guard<std::mutex> lock(snapshotMutex);std::copy(snapshot.begin(),snapshot.end(),values.begin());}
  values[13]=float(droneMode.load());
@@ -300,6 +307,8 @@ Renderer::Renderer(android_app *app):app_(app),last_(std::chrono::steady_clock::
     result.carValid=city::GltfRenderer::prepare(manager,"models/uaz_469_1973_classic.glb",result.car,result.log,options);
    }
   }
+  city::LoadOptions referenceOptions;referenceOptions.level=false;referenceOptions.buildPhysics=false;referenceOptions.targetExtent=4.025f;
+  result.referenceCarValid=city::GltfRenderer::prepare(manager,"models/reference_offroad_469.glb",result.referenceCar,result.log,referenceOptions);
   city::LoadOptions remoteOptions;remoteOptions.level=false;remoteOptions.buildPhysics=false;remoteOptions.targetExtent=.38f;
   result.remoteValid=city::GltfRenderer::prepare(manager,"models/chasing_m2_rc_underwater_drone_remote.glb",result.remote,result.log,remoteOptions);
   remoteOptions.targetExtent=.50f;remoteOptions.animateRotors=true;
@@ -324,6 +333,7 @@ void Renderer::advanceLoading(){
   if(!data.valid){__android_log_print(ANDROID_LOG_ERROR,"Ekron","City loading failed: %s",data.log.c_str());loadStage=-1;return;}
   texturesReady_=textures_.upload(data.textures);
   city_.beginUpload(std::move(data.city));
+  if(data.referenceCarValid)referenceCar_.beginUpload(std::move(data.referenceCar));
   if(data.carValid)car_.beginUpload(std::move(data.car));
   if(data.remoteValid)remote_.beginUpload(std::move(data.remote));
   if(data.droneValid)droneModel_.beginUpload(std::move(data.drone));
@@ -344,6 +354,7 @@ void Renderer::advanceLoading(){
  auto start=std::chrono::steady_clock::now();
  for(int i=0;i<8;i++){
   if(city_.uploading())city_.uploadStep(log);
+  if(referenceCar_.uploading())referenceCar_.uploadStep(log);
   if(car_.uploading())car_.uploadStep(log);
   if(remote_.uploading())remote_.uploadStep(log);
   if(droneModel_.uploading())droneModel_.uploadStep(log);
@@ -351,7 +362,7 @@ void Renderer::advanceLoading(){
  }
  if(!log.empty())__android_log_print(ANDROID_LOG_WARN,"Ekron","%s",log.c_str());
  loadPercent=80+int(19*(city_.uploadProgress()+car_.uploadProgress())*.5f);
- if(!city_.uploading()&&!car_.uploading()&&!remote_.uploading()&&!droneModel_.uploading()){
+ if(!city_.uploading()&&!referenceCar_.uploading()&&!car_.uploading()&&!remote_.uploading()&&!droneModel_.uploading()){
   if(!city_.ready()){loadStage=-1;return;}
   loadPercent=99;loadStage=5;
  }
@@ -364,7 +375,7 @@ Renderer::~Renderer(){
  world_.equippedJetpack=int(jetpack_.state);
  if(saveDirty_)world_.save(savePath_);
  if(assetsInstalled_){world_.equippedJetpack=int(jetpack_.state);retainedWorld=world_;retainedDrone=drone_;retainedTool=tools_.tool;retainedFlying=flying_;}
- if(display_!=EGL_NO_DISPLAY){if(context_!=EGL_NO_CONTEXT&&surface_!=EGL_NO_SURFACE&&eglMakeCurrent(display_,surface_,surface_,context_)){lobbyRenderer_.release();militaryEffects_.release();droneModel_.release();remote_.release();car_.release();city_.release();textures_.release();if(skyProgram_)glDeleteProgram(skyProgram_);if(buffer_)glDeleteBuffers(1,&buffer_);if(vao_)glDeleteVertexArrays(1,&vao_);if(program_)glDeleteProgram(program_);}eglMakeCurrent(display_,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);if(context_!=EGL_NO_CONTEXT)eglDestroyContext(display_,context_);if(surface_!=EGL_NO_SURFACE)eglDestroySurface(display_,surface_);eglTerminate(display_);}
+ if(display_!=EGL_NO_DISPLAY){if(context_!=EGL_NO_CONTEXT&&surface_!=EGL_NO_SURFACE&&eglMakeCurrent(display_,surface_,surface_,context_)){lobbyRenderer_.release();militaryEffects_.release();droneModel_.release();remote_.release();referenceCar_.release();car_.release();city_.release();textures_.release();if(skyProgram_)glDeleteProgram(skyProgram_);if(buffer_)glDeleteBuffers(1,&buffer_);if(vao_)glDeleteVertexArrays(1,&vao_);if(program_)glDeleteProgram(program_);}eglMakeCurrent(display_,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);if(context_!=EGL_NO_CONTEXT)eglDestroyContext(display_,context_);if(surface_!=EGL_NO_SURFACE)eglDestroySurface(display_,surface_);eglTerminate(display_);}
 }
 void Renderer::uploadDynamic(const std::vector<sandbox::MeshVertex>&vertices){
  glBindVertexArray(vao_);glBindBuffer(GL_ARRAY_BUFFER,buffer_);
@@ -472,7 +483,7 @@ void Renderer::handleInput(){
   else if((command==3||(command>=200&&command<200+sandbox::kObjectTypeCount))&&building_&&city_.ready()){
    if(command>=200){world_.selected=command-200;world_.surface=sandbox::World::fixedSurface(world_.selected);}
    auto point=sandbox::RaycastPlacement::commitPreview(world_,placementPreview_,*city_.scene().collision,builtCollision_,city_.scene().minimum,city_.scene().maximum);
-   if(point&&(point->type!=8||car_.ready())){world_.objects.push_back(*point);placementPreview_.reset();changed=true;
+   if(point&&(!sandbox::isVehicle(point->type)||vehicleModel(point->type).ready())){world_.objects.push_back(*point);placementPreview_.reset();changed=true;
     tools_.select(world_,spawnReturnTool_);building_=false;}
   }
   else if(command==4&&tools_.tool==sandbox::HandTool::SPAWN_GUN)changed=world_.remove();
@@ -539,8 +550,24 @@ void Renderer::render(){
  eglQuerySurface(display_,surface_,EGL_WIDTH,&width_);eglQuerySurface(display_,surface_,EGL_HEIGHT,&height_);if(width_<1||height_<1)return;
  const auto now=std::chrono::steady_clock::now();float dt=std::clamp(std::chrono::duration<float>(now-last_).count(),0.f,.05f);last_=now;
  if(gameplayReady&&city_.ready()){
+  for(size_t i=0;i<world_.objects.size();++i){auto &o=world_.objects[i];
+   if(!sandbox::isVehicle(o.type))continue;
+   o.drive.enabled=int(i)==seatedCar_;
+   o.drive.throttle=o.drive.enabled?driveThrottle.load():0;
+   o.drive.steerInput=o.drive.enabled?driveSteer.load():0;
+   o.drive.impact=0;
+   if(o.drive.enabled){o.anchored=false;o.awake=true;o.restTime=0;}
+  }
+  engineActive=false;
+  const float previousVy=seatedCar_>=0&&size_t(seatedCar_)<world_.objects.size()?world_.objects[seatedCar_].vy:0;
   size_t objectCountBefore=world_.objects.size();
   bool moving=dynamics_.update(world_,*city_.scene().collision,dt,tools_.held,city_.scene().minimum,city_.scene().maximum,&tools_.held,&seatedCar_);
+  if(seatedCar_>=0&&size_t(seatedCar_)<world_.objects.size()){
+   const auto &o=world_.objects[seatedCar_];engineActive=sandbox::isVehicle(o.type);
+   engineRpm=o.drive.rpm;engineSkid=o.drive.slip;
+   float bump=std::clamp(std::max(o.drive.impact,std::max(0.f,std::abs(o.vy-previousVy)-.8f))/8.f,0.f,1.f);
+   engineBump=std::max(engineBump.load(),bump);
+  }
   for(auto point:dynamics_.barrelImpacts){blasts_.explode(world_,point);saveDirty_=true;}
   if(!dynamics_.barrelImpacts.empty())rebuildBuiltCollision();
   if(world_.objects.size()!=objectCountBefore)saveDirty_=true;
@@ -557,25 +584,7 @@ void Renderer::render(){
   if(doorsMoved)rebuildBuiltCollision();
   if(seatedCar_>=0&&size_t(seatedCar_)<world_.objects.size()){
    auto &car=world_.objects[seatedCar_];
-   float throttle=std::clamp(driveThrottle.load(),-1.f,1.f),steer=std::clamp(driveSteer.load(),-1.f,1.f);
-   float previousYaw=car.yaw;
-   car.anchored=false;car.awake=true;car.restTime=0;
-   float c=std::cos(car.yaw),s=std::sin(car.yaw);
-   float forwardSpeed=car.vx*c-car.vz*s,lateralSpeed=car.vx*s+car.vz*c;
-   // Real bicycle model: steered front wheels, yaw rate = v/L*tan(steer).
-   // The car cannot pivot in place, turns around its rear axle and the steer
-   // naturally reverses when backing up. Stick right turns right.
-   float steerAngle=steer*.6f/(1.f+std::abs(forwardSpeed)*.045f);
-   float yawRate=forwardSpeed/2.5f*std::tan(steerAngle);
-   float maxYawRate=14.f/std::max(2.f,std::abs(forwardSpeed)); // tyre lateral-grip limit
-   car.yaw-=std::clamp(yawRate,-maxYawRate,maxYawRate)*dt;
-   int rounded=int(std::lround(car.yaw/1.57079632679f))%4;if(rounded<0)rounded+=4;car.rotation=rounded;
-   c=std::cos(car.yaw);s=std::sin(car.yaw);
-   forwardSpeed=(forwardSpeed+throttle*20.f*dt)*std::exp(-(throttle!=0 ? .30f : 1.6f)*dt);
-   lateralSpeed*=std::exp(-9.f*dt); // tyre grip: kill the ice-like sideways slide
-   forwardSpeed=std::clamp(forwardSpeed,-11.f,38.f);
-   car.vx=c*forwardSpeed+s*lateralSpeed;car.vz=-s*forwardSpeed+c*lateralSpeed;
-   if(std::abs(car.yaw-previousYaw)>.0001f)rebuildBuiltCollision();
+   const float c=std::cos(car.yaw),s=std::sin(car.yaw);
    auto seat=sandbox::driverSeat(car);seatTime_=std::min(1.f,seatTime_+dt/.65f);float t=seatTime_*seatTime_*(3-2*seatTime_);auto p=seatFrom_+(seat-seatFrom_)*t;
    // Both cameras look along the nose: camera yaw = car yaw - 90deg.
    if(carChase_){world_.x=p.x-c*4.f;world_.y=p.y+1.2f;world_.z=p.z+s*4.f;world_.yaw=car.yaw-1.57079632679f;world_.pitch=-.12f;}
@@ -592,7 +601,7 @@ void Renderer::render(){
  }
  interactionAction=0;
  if(seatedCar_>=0)interactionAction=4;
- else if(city_.ready()&&!tools_.holding()){int target=sandbox::interactionTarget(world_,*city_.scene().collision);if(target>=0){const auto&o=world_.objects[target];interactionAction=(o.type==8||o.type==7)?3:o.doorTarget>.5f?2:1;}}
+ else if(city_.ready()&&!tools_.holding()){int target=sandbox::interactionTarget(world_,*city_.scene().collision);if(target>=0){const auto&o=world_.objects[target];interactionAction=(sandbox::isVehicle(o.type)||o.type==7)?3:o.doorTarget>.5f?2:1;}}
  if(city_.ready()){
   if(drone_.mode==sandbox::FpvDrone::InHands&&gameplayReady){
    if(tools_.tool!=sandbox::HandTool::HAND_EMPTY)drone_.mode=sandbox::FpvDrone::Absent;
@@ -647,7 +656,7 @@ void Renderer::render(){
  jetpack_.append(vertices,{world_.x,world_.y,world_.z},playerView_.mix>.5f?playerView_.bodyYaw:world_.yaw,playerView_.mix>.5f);vertices.reserve((world_.scenery.size()+world_.objects.size()*10+1)*36);
  // Old street-specific graffiti coordinates do not belong to the replacement city.
  for(const auto &b:world_.scenery)cube(vertices,b);for(size_t i=0;i<world_.objects.size();i++){
-  if(world_.objects[i].type==8)continue;
+  if(sandbox::isVehicle(world_.objects[i].type))continue;
   size_t objectBegin=vertices.size();
   if(int(i)==tools_.held){auto visual=world_.objects[i];visual.x=tools_.display.x;visual.z=tools_.display.z;size_t begin=vertices.size();sandbox::appendObject(vertices,visual);float dy=tools_.display.y-sandbox::World::bounds(visual).y;for(size_t j=begin;j<vertices.size();j++)vertices[j].y+=dy;}
   else sandbox::appendObject(vertices,world_.objects[i]);
@@ -670,16 +679,16 @@ void Renderer::render(){
  placementPreview_.reset();
  if(building_&&seatedCar_<0&&city_.ready()){
   placementPreview_=sandbox::RaycastPlacement::preview(world_,*city_.scene().collision,builtCollision_,city_.scene().minimum,city_.scene().maximum,placementDistance_);
-  if(placementPreview_&&placementPreview_->type==8&&!car_.ready())placementPreview_.reset();
+  if(placementPreview_&&sandbox::isVehicle(placementPreview_->type)&&!vehicleModel(placementPreview_->type).ready())placementPreview_.reset();
  }
  const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
- auto drawCar=[&](const sandbox::Object&o,bool held,bool hologram,physics::Vec3 sortEye){auto b=sandbox::World::bounds(o);physics::Vec3 target{b.x,b.y,b.z};if(held)target=tools_.display;
-  const auto &lo=car_.scene().minimum,&hi=car_.scene().maximum;physics::Vec3 source{(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2};
+ auto drawCar=[&](const sandbox::Object&o,bool held,bool hologram,physics::Vec3 sortEye){auto &model=vehicleModel(o.type);if(!model.ready())return;auto b=sandbox::World::bounds(o);physics::Vec3 target{b.x,b.y,b.z};if(held)target=tools_.display;
+  const auto &lo=model.scene().minimum,&hi=model.scene().maximum;physics::Vec3 source{(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2};
   float ax=o.tiltX,az=o.tiltZ,ay=o.yaw;
   auto rotate=[&](physics::Vec3 p){float x=std::cos(ay)*p.x+std::sin(ay)*p.z,z=-std::sin(ay)*p.x+std::cos(ay)*p.z;float y=std::cos(ax)*p.y-std::sin(ax)*z;z=std::sin(ax)*p.y+std::cos(ax)*z;return physics::Vec3{std::cos(az)*x-std::sin(az)*y,std::sin(az)*x+std::cos(az)*y,z};};
   auto x=rotate({1,0,0}),y=rotate({0,1,0}),z=rotate({0,0,1}),t=target-rotate(source);
   float matrix[16]={x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,t.x,t.y,t.z,1};
-  glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,matrix);car_.draw(program_,sortEye.x,sortEye.z,hologram);
+  glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,matrix);model.draw(program_,sortEye.x,sortEye.z,hologram);
  };
  // Both displays render the same world snapshot, but with independent cameras.
  // No physics update, player HUD, remote viewmodel or drone self-mesh in feed.
@@ -714,7 +723,7 @@ void Renderer::render(){
  vertices.resize(worldVertexCount);
  city_.draw(program_,cameraEye.x,cameraEye.z);
 
- for(size_t i=0;i<world_.objects.size();i++)if(world_.objects[i].type==8)drawCar(world_.objects[i],int(i)==tools_.held,false,cameraEye);
+ for(size_t i=0;i<world_.objects.size();i++)if(sandbox::isVehicle(world_.objects[i].type))drawCar(world_.objects[i],int(i)==tools_.held,false,cameraEye);
  militaryEffects_.draw(cameraEye.x,cameraEye.y,cameraEye.z,cameraYaw,cameraPitch,viewRoll,viewWidth,viewHeight);
  glUseProgram(program_);
 
@@ -724,7 +733,7 @@ void Renderer::render(){
  glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,identity);
  if(placementPreview_){
   glUniform1i(glGetUniformLocation(program_,"previewPass"),1);
-  if(placementPreview_->type==8)drawCar(*placementPreview_,false,true,cameraEye);
+  if(sandbox::isVehicle(placementPreview_->type))drawCar(*placementPreview_,false,true,cameraEye);
   else{
    std::vector<Vertex> ghost;sandbox::appendObject(ghost,*placementPreview_,true,true);
    glUniform1i(glGetUniformLocation(program_,"modelPass"),0);textures_.bind();

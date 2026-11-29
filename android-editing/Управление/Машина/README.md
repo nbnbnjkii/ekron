@@ -6,6 +6,8 @@
 
 | Файл | За что отвечает | Оригинал |
 |---|---|---|
+| [VehicleDrive.h](VehicleDrive.h) | Кривая момента двигателя, передачи, задний ход, руление и сцепление шин. | [Рабочий исходник](../../../sys/android/app/src/main/cpp/VehicleDrive.h) |
+| [VehicleAudio.kt](VehicleAudio.kt) | Процедурный звук двигателя, шин и ударов в отдельном аудиопотоке. | [Рабочий исходник](../../../sys/android/app/src/main/java/com/example/realms/VehicleAudio.kt) |
 | [CarSuspension.h](CarSuspension.h) | Четыре колеса, контакты с дорогой, пружины и амортизаторы. | [Рабочий исходник](../../../sys/android/app/src/main/cpp/CarSuspension.h) |
 | [CarTraversal.h](CarTraversal.h) | Преодоление невысоких камней и бордюров с проверкой свободного пути. | [Рабочий исходник](../../../sys/android/app/src/main/cpp/CarTraversal.h) |
 | [ObjectDynamics.h](ObjectDynamics.h) | Динамика предметов и машины, столкновения, стабилизация управляемой машины. | [Рабочий исходник](../../../sys/android/app/src/main/cpp/ObjectDynamics.h) |

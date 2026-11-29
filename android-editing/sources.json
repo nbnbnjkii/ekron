@@ -2,7 +2,7 @@
   {
     "copy": "Управление/Общее/MainActivity.kt",
     "source": "sys/android/app/src/main/java/com/example/realms/MainActivity.kt",
-    "sha256": "9db622254f97e26f8fb4315cc7e1b7d8e24f74476a6301b4f37e22ec347b0043"
+    "sha256": "74b6c47dffa0371cd179c7f6a7659743ab620afa2ebe8f7246b487ff674d4c32"
   },
   {
     "copy": "Управление/Общее/TouchControls.kt",
@@ -22,12 +22,12 @@
   {
     "copy": "Управление/Общее/Renderer.cpp",
     "source": "sys/android/app/src/main/cpp/Renderer.cpp",
-    "sha256": "84e87a71fbe88c5bbe666419d12647ca3670e1900a984a07b5837fa339fd5165"
+    "sha256": "f483840eaf2b1aff592629c2414f70938d4187d083c98d0abadbf89a10ede182"
   },
   {
     "copy": "Управление/Общее/Renderer.h",
     "source": "sys/android/app/src/main/cpp/Renderer.h",
-    "sha256": "0696fcbe00b1998e7d8f8de97763853ebe50cabc84771ed63dad679b49f3f292"
+    "sha256": "d5b6da6e8c041fd65d1d973cafa91407c080e07adfbfb023db89fe001fc9cfd0"
   },
   {
     "copy": "Управление/Игрок/PlayerPhysics.h",
@@ -85,19 +85,29 @@
     "sha256": "f8f3c3626b2b1159c84145542e1fb6da26205d536d086b45c625b21da8b9a170"
   },
   {
+    "copy": "Управление/Машина/VehicleDrive.h",
+    "source": "sys/android/app/src/main/cpp/VehicleDrive.h",
+    "sha256": "33fe3e6b164017de768d972596658cdfca7f2631fe2b8a295639a5d1531548aa"
+  },
+  {
+    "copy": "Управление/Машина/VehicleAudio.kt",
+    "source": "sys/android/app/src/main/java/com/example/realms/VehicleAudio.kt",
+    "sha256": "f05fdd451ff9d7e0baa9f4272c31507545b0ff3a4bca5422843e753f16815bd9"
+  },
+  {
     "copy": "Управление/Машина/CarSuspension.h",
     "source": "sys/android/app/src/main/cpp/CarSuspension.h",
-    "sha256": "135438c0336d42c74f02955fae567c1a01151e1895ea3824eb274c9e8b16716d"
+    "sha256": "1140736c1e30fb3917366c56b3b0f2d93a561eb4f27978491cc8068155d0c031"
   },
   {
     "copy": "Управление/Машина/CarTraversal.h",
     "source": "sys/android/app/src/main/cpp/CarTraversal.h",
-    "sha256": "9b06ae1810dc373980348141645e6426bd6330864ad915806b24e16392992344"
+    "sha256": "92c8cdf9a1ab60c92c53cd5664d9e4d7232eacde0a4449e2380025baba134c2e"
   },
   {
     "copy": "Управление/Машина/ObjectDynamics.h",
     "source": "sys/android/app/src/main/cpp/ObjectDynamics.h",
-    "sha256": "e8425d652541682ff94f00b425936c9fac905dd9680a86847f3dded43bdd5a12"
+    "sha256": "0bc8dfeb2920bc7373875cea6dacca8fb3bd51a77bd38f30ee70103675d1b96c"
   },
   {
     "copy": "Управление/Машина/CityDepenetration.h",
@@ -107,7 +117,7 @@
   {
     "copy": "Управление/Машина/Interaction.h",
     "source": "sys/android/app/src/main/cpp/Interaction.h",
-    "sha256": "1babc1be560d7c9a6fcdeed3389b9b0ea1722f9870c69bff55948b92e2ef55a3"
+    "sha256": "7088981dc26672efacfa2c0f3f32844cfb4b100c6a48a7e2e0493c4220466c67"
   },
   {
     "copy": "Лобби/LobbyMonitorArt.kt",

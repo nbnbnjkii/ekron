@@ -57,7 +57,7 @@ public:
       float h=ground(p.x,p.z,p.y+.025f,p.y-.035f);
       if(std::isfinite(h)&&std::abs(p.y-h)<.035f)supported=true;
      }
-     if(o.type==8&&stepSuspension(o,0,ground,false).contacts>=2)supported=true;
+     if(isVehicle(o.type)&&stepSuspension(o,0,ground,false).contacts>=2)supported=true;
      if(!supported)for(size_t j:broadphase_.neighbours[index])if(!w.objects[j].destroyed){const auto&other=w.objects[j];
       for(float x:{-1.f,0.f,1.f})for(float yy:{-1.f,0.f,1.f})for(float z:{-1.f,0.f,1.f})if(lowerBodySample(other,-x,-yy,-z)){
        auto p=bodyContactPoint(other,x,yy,z);float bottom=b.y-radius()-.1f,limit=2*radius()+.2f;
@@ -74,6 +74,14 @@ public:
      if(objectOverlap(mesh,candidate,center))return true;
      return broadphase_.overlaps(w,index,candidate,center);
     };
+    if(isVehicle(o.type)&&o.drive.enabled){
+     const auto support=stepSuspension(o,0,ground,false);
+     float previousYaw=o.yaw;
+     stepVehicleDrive(o.drive,o.vx,o.vz,o.yaw,step,support.contacts,World::mass(o));
+     // Steering never rotates the chassis through walls or neighbouring props.
+     if(collides(o.x,o.y,o.z))o.yaw=previousYaw;
+     int rounded=int(std::lround(o.yaw/1.57079632679f))%4;o.rotation=rounded<0?rounded+4:rounded;
+    }
     // Attempt before wall impulses remove the drive velocity. Preserve the
     // raised start for CCD; horizontal travel still uses normal collision.
     if(o.awake)tryCarTerrainStep(o,o.vx*step,o.vz*step,ground,collides,&mesh);
@@ -82,6 +90,7 @@ public:
     Object beforeStep=o;
     auto impact=[&](bool axisX,float x,float z){
      float &velocity=axisX?o.vx:o.vz;
+     if(isVehicle(o.type))o.drive.impact=std::max(o.drive.impact,std::abs(velocity));
      Object candidate=o;candidate.x=x;candidate.z=z;
      for(size_t j:broadphase_.neighbours[index])if(!w.objects[j].destroyed){
       auto &other=w.objects[j];
@@ -107,7 +116,7 @@ public:
     const float airDrag=std::exp(-.015f*step),angularDrag=std::exp(-.1f*step);
     o.vx*=airDrag;o.vz*=airDrag;o.spinX*=angularDrag;o.spinZ*=angularDrag;
     auto suspension=stepSuspension(o,step,ground);
-    if(seatIndex&&int(index)==*seatIndex&&o.type==8&&(suspension.contacts>=2||!citySupport.empty())){
+    if(seatIndex&&int(index)==*seatIndex&&isVehicle(o.type)&&(suspension.contacts>=2||!citySupport.empty())){
      // A driven car needs an anti-roll/damping response, not the free prop's
      // accumulating angular impulses from a single tiny rock under its box.
      Object level=o;level.tiltX*=std::exp(-20.f*step);level.tiltZ*=std::exp(-20.f*step);
@@ -192,8 +201,9 @@ public:
      sweepObjectFloor(beforeStep,o,mesh,true);
      for(size_t j:broadphase_.neighbours[index])if(!w.objects[j].destroyed)sweepObjectFloor(beforeStep,o,broadphase_.solid(w,j),true);
     }
-    if(o.type==8&&suspension.contacts>0){
-     applyContactFriction(o,step*std::clamp(suspension.force/(World::mass(o)*18),0.f,1.f));
+    if(isVehicle(o.type)&&suspension.contacts>0){
+     // Driven tyres already solve their friction ellipse; do not treat them as a sliding crate.
+     if(!o.drive.enabled)applyContactFriction(o,step*std::clamp(suspension.force/(World::mass(o)*18),0.f,1.f));
      if(std::abs(o.vy)<.025f&&std::hypot(o.vx,o.vz)<.025f&&std::hypot(o.spinX,o.spinZ)<.1f&&std::abs(o.tiltX-beforeStep.tiltX)+std::abs(o.tiltZ-beforeStep.tiltZ)<.001f&&suspension.contacts>=2&&suspension.force>0){
       o.restTime+=step;if(o.restTime>.5f){o.vx=o.vy=o.vz=o.spinX=o.spinZ=0;o.awake=false;}
      }else o.restTime=0;
@@ -218,7 +228,7 @@ public:
     // velocities (in particular at a sloped triangle seam). A body balancing on
     // a corner/edge has balanced=false but is still genuinely at rest once its
     // motion is frozen; otherwise it vibrates forever instead of sleeping.
-    if(o.type!=8||suspension.contacts==0){
+    if(!isVehicle(o.type)||suspension.contacts==0){
      float linearSpeed=std::hypot(o.vx,o.vz),angularSpeed=std::hypot(o.spinX,o.spinZ);
      bool frozenInPlace=linearSpeed<.015f&&std::abs(o.vy)<.015f&&angularSpeed<.008f;
      if(restingContact&&(balanced||cityWall||frozenInPlace)&&linearSpeed<.025f&&std::abs(o.vy)<.025f&&angularSpeed<.03f){

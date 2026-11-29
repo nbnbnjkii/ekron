@@ -70,8 +70,8 @@ public:
   o.vx=-std::sin(w.yaw)*std::cos(w.pitch)*impulse;o.vz=-std::cos(w.yaw)*std::cos(w.pitch)*impulse;o.vy=std::sin(w.pitch)*impulse+2;
   // Off-centre throw supplies angular impulse; no X/Z rotation locks.
   float inertiaX=mass*(b.h*b.h+b.d*b.d)/12,inertiaZ=mass*(b.w*b.w+b.h*b.h)/12;
-  o.spinX=o.type==8?0:std::clamp(-o.vz*mass*.12f/inertiaX,-4.f,4.f);
-  o.spinZ=o.type==8?0:std::clamp(impulse*mass*.08f/inertiaZ,-4.f,4.f);
+  o.spinX=isVehicle(o.type)?0:std::clamp(-o.vz*mass*.12f/inertiaX,-4.f,4.f);
+  o.spinZ=isVehicle(o.type)?0:std::clamp(impulse*mass*.08f/inertiaZ,-4.f,4.f);
   o.embeddedTime=0;o.restTime=0;
   o.frozen=false;o.awake=true;o.anchored=false;held=-1;return true;
  }

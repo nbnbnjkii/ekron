@@ -6,16 +6,19 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include "VehicleDrive.h"
 
 namespace sandbox {
 enum Material { Asphalt=0, Concrete=1, Brick=2, Rust=3, Plain=4, Wood=5, Fabric=6, Glass=7 };
 // Keep the original numeric IDs stable: saved worlds and the Android catalog
 // use these values as their wire format. New catalog entries append to this
 // range instead of renumbering existing furniture and vehicles.
-static constexpr int kObjectTypeCount=48;
+static constexpr int kObjectTypeCount=49;
 struct Box { float x,y,z,w,h,d,r,g,b; int material=Concrete; };
+inline bool isVehicle(int type){return type==8||type==48;}
+inline float chassisClearance(int type){return isVehicle(type)?.22f:0.f;}
 struct WheelState {float compression=0,load=0;bool grounded=false;};
-struct Object { int type,rotation; float x,z; float y=0; float vx=0,vy=0,vz=0,tiltX=0,tiltZ=0,yaw=0;bool awake=true,anchored=false;int surface=-1;float doorAngle=0,doorTarget=0;bool frozen=false;float spinX=0,spinZ=0;float supportCheckTime=0;float restTime=0;float embeddedTime=0;bool destroyed=false;bool floorRecoveryUsed=false;bool edgeKick=false;std::array<WheelState,4> wheels{}; };
+struct Object { int type,rotation; float x,z; float y=0; float vx=0,vy=0,vz=0,tiltX=0,tiltZ=0,yaw=0;bool awake=true,anchored=false;int surface=-1;float doorAngle=0,doorTarget=0;bool frozen=false;float spinX=0,spinZ=0;float supportCheckTime=0;float restTime=0;float embeddedTime=0;bool destroyed=false;bool floorRecoveryUsed=false;bool edgeKick=false;std::array<WheelState,4> wheels{};VehicleDrive drive{}; };
 struct WallSegment {float ax,az,bx,bz;};
 inline bool intersectsWall(const Box &box,const WallSegment &wall){
     // Slab test against a narrow 5 cm wall; respects diagonal walls and door gaps.
@@ -60,15 +63,15 @@ public:
             {.8f,.45f,.68f}, {.18f,2.4f,.18f}, {2.0f,.3f,.3f}, {1.15f,.82f,.8f},
             {.72f,1.14f,.72f},{.6f,.6f,.6f},{1.4f,1.4f,1.4f},{.7f,.7f,.7f},{1.3f,1.3f,1.3f},{1.5f,.5f,.6f},{2.4f,.8f,.8f},
             {1.2f,.75f,.55f},{1.7f,.65f,.65f},{1.5f,1.5f,1.5f},{.9f,.5f,.45f},{1.4f,.5f,.5f},{1.1f,1.25f,1.1f},
-            {.5f,.65f,.28f},{2.4f,1.7f,2.f},{2.4f,1.9f,.3f},{1.3f,1.15f,.9f},{.85f,1.15f,.85f},{.7f,.45f,.45f}
+            {.5f,.65f,.28f},{2.4f,1.7f,2.f},{2.4f,1.9f,.3f},{1.3f,1.15f,.9f},{.85f,1.15f,.85f},{.7f,.45f,.45f},{4.025f,2.30390f,2.09446f}
         };
         int type=std::clamp(o.type,0,kObjectTypeCount-1);
         auto p=dims[type];
         int material=type==9||type==13||type==15||type==17||type==22?Wood:type==10?Brick:type==11||type==14||type==16||type==19||type==20||type==21||type==23||type==25||type==26||type==27||type==28?Rust:type==0||type==1||type==12||type==18||type==24?Concrete:Plain;
-        return {o.x,o.y+p[1]/2,o.z,o.type!=8&&o.rotation%2?p[2]:p[0],p[1],o.type!=8&&o.rotation%2?p[0]:p[2],.5f,.43f,.32f,material};
+        return {o.x,o.y+p[1]/2,o.z,!isVehicle(o.type)&&o.rotation%2?p[2]:p[0],p[1],!isVehicle(o.type)&&o.rotation%2?p[0]:p[2],.5f,.43f,.32f,material};
     }
     static float mass(const Object&o) {
-        if(o.type==8)return 1500.f;
+        if(isVehicle(o.type))return 1500.f;
         if(o.type==5)return 8.f;
         if(o.type==4)return 35.f;
         if(o.type==6)return 65.f;
@@ -146,9 +149,10 @@ public:
             x=hx+cosine*a-sine*c;z=hz+sine*a+cosine*c;
             float old=dx;dx=cosine*dx-sine*dz;dz=sine*old+cosine*dz;
         }
+        const float clearance=chassisClearance(o.type);y-=clearance/2;
         float lo=0,hi=limit;
         auto slab=[&](float p,float d,float half){if(std::abs(d)<1e-6f)return std::abs(p)<=half;float a=(-half-p)/d,c=(half-p)/d;if(a>c)std::swap(a,c);lo=std::max(lo,a);hi=std::min(hi,c);return lo<=hi;};
-        return slab(x,dx,b.w/2)&&slab(y,dy,b.h/2)&&slab(z,dz,b.d/2)?lo:limit;
+        return slab(x,dx,b.w/2)&&slab(y,dy,(b.h-clearance)/2)&&slab(z,dz,b.d/2)?lo:limit;
     }
     bool remove() {
         // Select the closest player-built object along the horizontal sight ray.
@@ -170,7 +174,7 @@ public:
         std::ifstream f(path);std::string magic;int count;
         if(!(f>>magic>>count)||(magic!="EKRON_SANDBOX_1"&&magic!="EKRON_SANDBOX_2"&&magic!="EKRON_SANDBOX_3"&&magic!="EKRON_SANDBOX_4"&&magic!="EKRON_SANDBOX_5"&&magic!="EKRON_SANDBOX_6")||count<0||count>limit)return false;
         std::vector<Object> incoming;
-        for(int i=0;i<count;i++){Object o{};if(!(f>>o.type>>o.rotation>>o.x>>o.z)||(magic!="EKRON_SANDBOX_1"&&!(f>>o.y))||((magic=="EKRON_SANDBOX_3"||magic=="EKRON_SANDBOX_4"||magic=="EKRON_SANDBOX_5"||magic=="EKRON_SANDBOX_6")&&!(f>>o.anchored))||((magic=="EKRON_SANDBOX_4"||magic=="EKRON_SANDBOX_5"||magic=="EKRON_SANDBOX_6")&&!(f>>o.surface))||((magic=="EKRON_SANDBOX_5"||magic=="EKRON_SANDBOX_6")&&!(f>>o.frozen))||(magic=="EKRON_SANDBOX_6"&&(!(f>>o.tiltX>>o.tiltZ)||!std::isfinite(o.tiltX)||!std::isfinite(o.tiltZ)))||o.surface < -1||o.surface>6||o.type<0||o.type>=kObjectTypeCount||o.rotation<0||o.rotation>=4||!std::isfinite(o.x)||!std::isfinite(o.z)||!std::isfinite(o.y)||std::abs(o.y)>200||std::abs(o.x)>8192||std::abs(o.z)>8192)return false;if(o.type==8)o.yaw=o.rotation*1.57079632679f;incoming.push_back(o);}
+        for(int i=0;i<count;i++){Object o{};if(!(f>>o.type>>o.rotation>>o.x>>o.z)||(magic!="EKRON_SANDBOX_1"&&!(f>>o.y))||((magic=="EKRON_SANDBOX_3"||magic=="EKRON_SANDBOX_4"||magic=="EKRON_SANDBOX_5"||magic=="EKRON_SANDBOX_6")&&!(f>>o.anchored))||((magic=="EKRON_SANDBOX_4"||magic=="EKRON_SANDBOX_5"||magic=="EKRON_SANDBOX_6")&&!(f>>o.surface))||((magic=="EKRON_SANDBOX_5"||magic=="EKRON_SANDBOX_6")&&!(f>>o.frozen))||(magic=="EKRON_SANDBOX_6"&&(!(f>>o.tiltX>>o.tiltZ)||!std::isfinite(o.tiltX)||!std::isfinite(o.tiltZ)))||o.surface < -1||o.surface>6||o.type<0||o.type>=kObjectTypeCount||o.rotation<0||o.rotation>=4||!std::isfinite(o.x)||!std::isfinite(o.z)||!std::isfinite(o.y)||std::abs(o.y)>200||std::abs(o.x)>8192||std::abs(o.z)>8192)return false;if(isVehicle(o.type))o.yaw=o.rotation*1.57079632679f;incoming.push_back(o);}
         float px=x,py=y,pz=z,heading=yaw,look=pitch;int equipment=0;bool hasPose=false;std::string state;
         if(f>>state){
             if(state!="EKRON_PLAYER_1"||!(f>>px>>py>>pz>>heading>>look>>equipment)||equipment<0||equipment>2)return false;

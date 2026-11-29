@@ -47,13 +47,13 @@ public:
     hit.position={point.x,floor,point.z};hit.normal={0,1,0};
    }
   }
-  Object candidate{w.selected,w.rotation,0,0};candidate.yaw=candidate.type==8?candidate.rotation*1.57079632679f:0.f;auto b=World::bounds(candidate);
+  Object candidate{w.selected,w.rotation,0,0};candidate.yaw=isVehicle(candidate.type)?candidate.rotation*1.57079632679f:0.f;auto b=World::bounds(candidate);
   float extent=std::abs(hit.normal.x)*b.w/2+std::abs(hit.normal.y)*b.h/2+std::abs(hit.normal.z)*b.d/2;
   auto center=hit.position+hit.normal*(extent+.0005f);
   candidate.x=center.x;candidate.z=center.z;candidate.y=center.y-b.h/2;
   // Floor orientation is world-horizontal, never aligned to a wall hit normal.
   if(candidate.type==1){candidate.tiltX=0;candidate.tiltZ=0;}
-  candidate.anchored=found&&candidate.type!=8;candidate.surface=World::fixedSurface(candidate.type);
+  candidate.anchored=found&&!isVehicle(candidate.type);candidate.surface=World::fixedSurface(candidate.type);
   if(!found)return valid(w,candidate,city,built,lo,hi)?std::optional<Object>{candidate}:std::nullopt;
   if(!valid(w,candidate,city,built,lo,hi)){
    // Slide the box ALONG the hit plane to fit under ceilings/next to corners.
