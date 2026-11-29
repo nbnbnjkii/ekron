@@ -92,7 +92,7 @@
   {
     "copy": "Управление/Машина/VehicleAudio.kt",
     "source": "sys/android/app/src/main/java/com/example/realms/VehicleAudio.kt",
-    "sha256": "f05fdd451ff9d7e0baa9f4272c31507545b0ff3a4bca5422843e753f16815bd9"
+    "sha256": "8bd07ff519c8108568e874c4ad003926179724f6ad4136e8c10093e38cf336e1"
   },
   {
     "copy": "Управление/Машина/CarSuspension.h",

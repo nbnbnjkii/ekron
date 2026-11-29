@@ -9,25 +9,22 @@ import kotlin.math.*
 class VehicleAudio {
     private data class State(val enabled:Boolean=false,val rpm:Float=850f,val throttle:Float=0f,val skid:Float=0f,val bump:Float=0f)
     @Volatile private var state=State()
-    @Volatile private var running=false
-    @Volatile private var track:AudioTrack?=null
-    private var worker:Thread?=null
+    private class Session { @Volatile var running=true }
+    private var session:Session?=null
     fun update(enabled:Boolean,rpm:Float,throttle:Float,skid:Float,bump:Float) {
         if(!rpm.isFinite()||!throttle.isFinite()||!skid.isFinite()||!bump.isFinite()) { state=State();return }
         state=State(enabled,rpm.coerceIn(850f,5000f),abs(throttle).coerceIn(0f,1f),skid.coerceIn(0f,1f),bump.coerceIn(0f,1f))
     }
     @Synchronized fun start() {
-        if(worker?.isAlive==true)return
-        running=true
-        worker=Thread({ synthesize() },"Vehicle audio").apply { start() }
+        if(session!=null)return
+        val next=Session();session=next
+        Thread({ synthesize(next) },"Vehicle audio").start()
     }
     @Synchronized fun stop() {
-        state=State();running=false
-        // Blocking writes use short buffers; the worker owns and releases its AudioTrack.
-        worker?.join(500)
-        if(worker?.isAlive!=true)worker=null
+        state=State();session?.running=false;session=null
+        // No join on the UI thread. Each worker releases its own track after a short write.
     }
-    private fun synthesize() {
+    private fun synthesize(token:Session) {
         var audio:AudioTrack?=null
         try {
             val rate=32000
@@ -35,14 +32,13 @@ class VehicleAudio {
             audio=AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 .setAudioFormat(format).setTransferMode(AudioTrack.MODE_STREAM)
                 .setBufferSizeInBytes(max(4096,AudioTrack.getMinBufferSize(rate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT))).build()
-            track=audio
             if(audio.state!=AudioTrack.STATE_INITIALIZED)return
             audio.play()
             val samples=ShortArray(512)
             var phase=0.0;var subPhase=0.0;var gain=0.0;var rpm=850.0;var low=0.0;var bump=0.0;var bumpPhase=0.0
             var random=469
             var previous=State()
-            while(running) {
+            while(token.running) {
                 val target=state
                 if(target!==previous){if(target.enabled)bump=max(bump,target.bump.toDouble());previous=target}
                 for(i in samples.indices) {
@@ -65,7 +61,7 @@ class VehicleAudio {
                     samples[i]=(tanh(sample)*24000).toInt().toShort()
                 }
                 var offset=0
-                while(running&&offset<samples.size){val written=audio.write(samples,offset,samples.size-offset,AudioTrack.WRITE_BLOCKING);if(written<=0)return;offset+=written}
+                while(token.running&&offset<samples.size){val written=audio.write(samples,offset,samples.size-offset,AudioTrack.WRITE_BLOCKING);if(written<=0)return;offset+=written}
             }
         } catch (_:IllegalStateException) {
             // A lost audio route must not stop the game.
@@ -73,7 +69,7 @@ class VehicleAudio {
             // Unsupported output configuration: leave audio silent.
         } finally {
             try { audio?.pause();audio?.flush() } catch (_:IllegalStateException) {}
-            audio?.release();track=null
+            audio?.release()
         }
     }
 }
