@@ -1,0 +1,5 @@
+/build/
+node_modules/
+*.glb
+*.zip
+__pycache__/
