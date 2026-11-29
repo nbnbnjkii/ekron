@@ -84,10 +84,12 @@ flat out int layer;
 out vec3 toEye;
 uniform float rotorAngle;
 uniform vec3 rotorPivot;
+uniform float wheelOffset;
 uniform bool modelPass;
 void main(){
  vec3 localPosition=position,localNormal=normal;
  if(modelPass&&abs(rotorAngle)>.0001){float c=cos(rotorAngle),s=sin(rotorAngle);mat3 rotation=mat3(c,0.,-s,0.,1.,0.,s,0.,c);localPosition=rotorPivot+rotation*(position-rotorPivot);localNormal=rotation*normal;}
+ if(modelPass)localPosition.y+=wheelOffset;
  vec3 p=(objectTransform*vec4(localPosition,1.0)).xyz-eye;
  float cy=cos(angles.x),sy=sin(angles.x),cp=cos(angles.y),sp=sin(angles.y);
  vec3 q=vec3(cy*p.x-sy*p.z,p.y,sy*p.x+cy*p.z);
@@ -303,12 +305,10 @@ Renderer::Renderer(android_app *app):app_(app),last_(std::chrono::steady_clock::
    navigation->x=anchor.x;navigation->z=anchor.z;
    if(city::findCarParking(*navigation,result.city.minimum,result.city.maximum,anchor.x+3,anchor.z-9,result.parkingX,result.parkingZ)){
     float ground=result.city.collision->groundHeight(result.parkingX,result.parkingZ,2,-10);result.parkingY=std::isfinite(ground)?ground:0;
-    city::LoadOptions options;options.level=false;options.buildPhysics=false;options.targetExtent=4.025f;options.yaw=1.57079632679f;
+    city::LoadOptions options;options.level=false;options.buildPhysics=false;options.targetExtent=4.025f;options.yaw=1.57079632679f;options.animateVehicleWheels=true;
     result.carValid=city::GltfRenderer::prepare(manager,"models/uaz_469_1973_classic.glb",result.car,result.log,options);
    }
   }
-  city::LoadOptions referenceOptions;referenceOptions.level=false;referenceOptions.buildPhysics=false;referenceOptions.targetExtent=4.025f;
-  result.referenceCarValid=city::GltfRenderer::prepare(manager,"models/reference_offroad_469.glb",result.referenceCar,result.log,referenceOptions);
   city::LoadOptions remoteOptions;remoteOptions.level=false;remoteOptions.buildPhysics=false;remoteOptions.targetExtent=.38f;
   result.remoteValid=city::GltfRenderer::prepare(manager,"models/chasing_m2_rc_underwater_drone_remote.glb",result.remote,result.log,remoteOptions);
   remoteOptions.targetExtent=.50f;remoteOptions.animateRotors=true;
@@ -333,7 +333,6 @@ void Renderer::advanceLoading(){
   if(!data.valid){__android_log_print(ANDROID_LOG_ERROR,"Ekron","City loading failed: %s",data.log.c_str());loadStage=-1;return;}
   texturesReady_=textures_.upload(data.textures);
   city_.beginUpload(std::move(data.city));
-  if(data.referenceCarValid)referenceCar_.beginUpload(std::move(data.referenceCar));
   if(data.carValid)car_.beginUpload(std::move(data.car));
   if(data.remoteValid)remote_.beginUpload(std::move(data.remote));
   if(data.droneValid)droneModel_.beginUpload(std::move(data.drone));
@@ -341,6 +340,7 @@ void Renderer::advanceLoading(){
   savePath_=std::string(app_->activity->internalDataPath)+"/military-city-20240229-v1.txt";
   bool restoredWorld=retainedWorld.has_value();
   if(!retainedWorld){world_.objects.clear();restoredWorld=world_.load(savePath_);}
+  for(auto &o:world_.objects)if(o.type==48)o.type=8; // Migrate removed catalog car without deleting saved objects.
   carParking_={8,0,data.parkingX,data.parkingZ};carParking_.y=data.parkingY;carParkingValid_=data.carValid;
   bool exists=std::any_of(world_.objects.begin(),world_.objects.end(),[](const sandbox::Object&o){return o.type==8;});
   if(data.carValid&&!restoredWorld&&!exists&&world_.objects.size()<sandbox::World::limit){sandbox::Object car{8,0,data.parkingX,data.parkingZ};car.y=data.parkingY+.5f;world_.objects.push_back(car);}
@@ -354,7 +354,6 @@ void Renderer::advanceLoading(){
  auto start=std::chrono::steady_clock::now();
  for(int i=0;i<8;i++){
   if(city_.uploading())city_.uploadStep(log);
-  if(referenceCar_.uploading())referenceCar_.uploadStep(log);
   if(car_.uploading())car_.uploadStep(log);
   if(remote_.uploading())remote_.uploadStep(log);
   if(droneModel_.uploading())droneModel_.uploadStep(log);
@@ -362,7 +361,7 @@ void Renderer::advanceLoading(){
  }
  if(!log.empty())__android_log_print(ANDROID_LOG_WARN,"Ekron","%s",log.c_str());
  loadPercent=80+int(19*(city_.uploadProgress()+car_.uploadProgress())*.5f);
- if(!city_.uploading()&&!referenceCar_.uploading()&&!car_.uploading()&&!remote_.uploading()&&!droneModel_.uploading()){
+ if(!city_.uploading()&&!car_.uploading()&&!remote_.uploading()&&!droneModel_.uploading()){
   if(!city_.ready()){loadStage=-1;return;}
   loadPercent=99;loadStage=5;
  }
@@ -375,7 +374,7 @@ Renderer::~Renderer(){
  world_.equippedJetpack=int(jetpack_.state);
  if(saveDirty_)world_.save(savePath_);
  if(assetsInstalled_){world_.equippedJetpack=int(jetpack_.state);retainedWorld=world_;retainedDrone=drone_;retainedTool=tools_.tool;retainedFlying=flying_;}
- if(display_!=EGL_NO_DISPLAY){if(context_!=EGL_NO_CONTEXT&&surface_!=EGL_NO_SURFACE&&eglMakeCurrent(display_,surface_,surface_,context_)){lobbyRenderer_.release();militaryEffects_.release();droneModel_.release();remote_.release();referenceCar_.release();car_.release();city_.release();textures_.release();if(skyProgram_)glDeleteProgram(skyProgram_);if(buffer_)glDeleteBuffers(1,&buffer_);if(vao_)glDeleteVertexArrays(1,&vao_);if(program_)glDeleteProgram(program_);}eglMakeCurrent(display_,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);if(context_!=EGL_NO_CONTEXT)eglDestroyContext(display_,context_);if(surface_!=EGL_NO_SURFACE)eglDestroySurface(display_,surface_);eglTerminate(display_);}
+ if(display_!=EGL_NO_DISPLAY){if(context_!=EGL_NO_CONTEXT&&surface_!=EGL_NO_SURFACE&&eglMakeCurrent(display_,surface_,surface_,context_)){lobbyRenderer_.release();militaryEffects_.release();droneModel_.release();remote_.release();car_.release();city_.release();textures_.release();if(skyProgram_)glDeleteProgram(skyProgram_);if(buffer_)glDeleteBuffers(1,&buffer_);if(vao_)glDeleteVertexArrays(1,&vao_);if(program_)glDeleteProgram(program_);}eglMakeCurrent(display_,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);if(context_!=EGL_NO_CONTEXT)eglDestroyContext(display_,context_);if(surface_!=EGL_NO_SURFACE)eglDestroySurface(display_,surface_);eglTerminate(display_);}
 }
 void Renderer::uploadDynamic(const std::vector<sandbox::MeshVertex>&vertices){
  glBindVertexArray(vao_);glBindBuffer(GL_ARRAY_BUFFER,buffer_);
@@ -688,7 +687,9 @@ void Renderer::render(){
   auto rotate=[&](physics::Vec3 p){float x=std::cos(ay)*p.x+std::sin(ay)*p.z,z=-std::sin(ay)*p.x+std::cos(ay)*p.z;float y=std::cos(ax)*p.y-std::sin(ax)*z;z=std::sin(ax)*p.y+std::cos(ax)*z;return physics::Vec3{std::cos(az)*x-std::sin(az)*y,std::sin(az)*x+std::cos(az)*y,z};};
   auto x=rotate({1,0,0}),y=rotate({0,1,0}),z=rotate({0,0,1}),t=target-rotate(source);
   float matrix[16]={x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,t.x,t.y,t.z,1};
-  glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,matrix);model.draw(program_,sortEye.x,sortEye.z,hologram);
+  glUniformMatrix4fv(glGetUniformLocation(program_,"objectTransform"),1,GL_FALSE,matrix);
+  std::array<float,4> offsets{};if(!hologram&&!held)for(int i=0;i<4;++i)offsets[i]=o.wheels[i].offset;
+  model.draw(program_,sortEye.x,sortEye.z,hologram,0,&offsets);
  };
  // Both displays render the same world snapshot, but with independent cameras.
  // No physics update, player HUD, remote viewmodel or drone self-mesh in feed.

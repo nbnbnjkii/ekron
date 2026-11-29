@@ -31,6 +31,8 @@ jobs:
           /tmp/ekron-graphics-settings
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/native/crash_camera_test.cpp -o /tmp/ekron-crash-camera
           /tmp/ekron-crash-camera
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/native/uaz_suspension_test.cpp -o /tmp/ekron-uaz-suspension
+          /tmp/ekron-uaz-suspension
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/native/vehicle_drive_test.cpp -o /tmp/ekron-vehicle-drive
           /tmp/ekron-vehicle-drive
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/native/reference_vehicle_asset_test.cpp sys/android/app/src/main/cpp/GltfScene.cpp sys/android/app/src/main/cpp/ImageDecode.cpp -o /tmp/ekron-reference-vehicle

@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.realms"
         minSdk = 30
         targetSdk = 34
-        versionCode = 67
-        versionName = "0.67-low-speed-crawl"
+        versionCode = 68
+        versionName = "0.68-uaz-suspension"
         externalNativeBuild {
             cmake { cppFlags += "-std=c++17" }
         }
