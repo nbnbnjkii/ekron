@@ -22,7 +22,7 @@
   {
     "copy": "Управление/Общее/Renderer.cpp",
     "source": "sys/android/app/src/main/cpp/Renderer.cpp",
-    "sha256": "ec61fe7f4eb4fb0db35dbe5bc8cd6e4282ded002851483aaa1452ac0edd04fef"
+    "sha256": "30ca4939cc8243533c1a297191822ae0f3508f7422f0132b04ad1f3d3dce3a65"
   },
   {
     "copy": "Управление/Общее/Renderer.h",

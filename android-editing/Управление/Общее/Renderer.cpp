@@ -816,7 +816,7 @@ void Renderer::render(){
    glDisable(GL_BLEND);glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);glUniform1i(glGetUniformLocation(skyProgram_,"flashOnly"),0);}}
   if(eglSwapBuffers(display_,surface_)==EGL_TRUE){
   {std::lock_guard<std::mutex> lock(snapshotMutex);snapshot={world_.x,world_.y,world_.z,flying_?1.f:0.f};}
-  thirdPerson.store(playerView_.third?1:0);
+  thirdPerson.store(seatedCar_>=0?(carChase_?1:0):(playerView_.third?1:0));
   if(loadStage==5){loadStage=6;loadPercent=100;}
  }else loadStage=-1;
 }
