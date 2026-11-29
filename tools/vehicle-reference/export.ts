@@ -4,10 +4,12 @@ import * as THREE from 'three';
 import {createCanvas, ImageData} from '@napi-rs/canvas';
 import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js';
 import {createCarModel} from './src/drive/carModel';
-(globalThis as any).document={createElement:()=>createCanvas(1,1),createElementNS:()=>createCanvas(1,1)};
+function exportCanvas(){const c=createCanvas(1,1);(c as any).toBlob=(done:any,type='image/png')=>done(new Blob([c.toBuffer(type as any)],{type}));return c;}
+(globalThis as any).document={createElement:exportCanvas,createElementNS:exportCanvas};
 (globalThis as any).HTMLCanvasElement=createCanvas(1,1).constructor;
 (globalThis as any).ImageData=ImageData;
-(globalThis as any).FileReader=class {result:any;onloadend:any;readAsArrayBuffer(b:Blob){b.arrayBuffer().then(x=>{this.result=x;this.onloadend?.();});}readAsDataURL(b:Blob){b.arrayBuffer().then(x=>{this.result=`data:${b.type};base64,${Buffer.from(x).toString('base64')}`;this.onloadend?.();});}};
+let reads=Promise.resolve();
+(globalThis as any).FileReader=class {result:any;onloadend:any;readAsArrayBuffer(b:Blob){reads=reads.then(()=>b.arrayBuffer()).then(x=>{this.result=x;this.onloadend?.();});}readAsDataURL(b:Blob){b.arrayBuffer().then(x=>{this.result=`data:${b.type};base64,${Buffer.from(x).toString('base64')}`;this.onloadend?.();});}};
 let seed=469;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 const car=createCarModel();
 // Seed the exact reference suspension at static ride height; exporter stores wheel nodes.
