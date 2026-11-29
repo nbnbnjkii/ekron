@@ -235,7 +235,16 @@ public:
    neighbourMeshBuilds=broadphase_.meshBuilds;
    pairStats=solveBodyPairs(w,mesh,pairBroadphase_,beforeBodies,held,step);
    if(pairStats.contacts||pairStats.sweeps)changed=true;
-   for(auto&o:w.objects)sanitizeBodyState(o);
+   for(size_t i=0;i<w.objects.size();++i){auto &o=w.objects[i];sanitizeBodyState(o);
+    if(isVehicle(o.type)&&!o.destroyed){const auto &before=beforeBodies[i];
+     float dx=o.x-before.x,dz=o.z-before.z;
+     if(std::hypot(dx,dz)<1)for(int wheel=0;wheel<4;++wheel)if(o.wheels[wheel].grounded){
+      float heading=o.yaw-(wheel>=2?o.drive.steer:0);
+      float travel=dx*std::cos(heading)-dz*std::sin(heading);
+      o.wheels[wheel].spin=std::remainder(o.wheels[wheel].spin-travel/.380028f,6.2831853f);
+     }
+    }
+   }
    for(size_t i=0;i<w.objects.size();i++){auto&o=w.objects[i];if(o.type!=29||o.destroyed||int(i)==held)continue;
     const auto&old=beforeBodies[i];float impact=physics::length({o.vx-old.vx,o.vy-old.vy,o.vz-old.vz});
     if(impact>=5.5f){auto b=World::bounds(o);barrelImpacts.push_back({b.x,b.y,b.z});o.destroyed=true;changed=true;}

@@ -2,7 +2,7 @@
   {
     "copy": "Управление/Общее/MainActivity.kt",
     "source": "sys/android/app/src/main/java/com/example/realms/MainActivity.kt",
-    "sha256": "74b6c47dffa0371cd179c7f6a7659743ab620afa2ebe8f7246b487ff674d4c32"
+    "sha256": "c8ffd772ebb345b1fd65e3553c9b954cb31afd82ec572cc645d2544b0d359027"
   },
   {
     "copy": "Управление/Общее/TouchControls.kt",
@@ -22,12 +22,17 @@
   {
     "copy": "Управление/Общее/Renderer.cpp",
     "source": "sys/android/app/src/main/cpp/Renderer.cpp",
-    "sha256": "2af239caada05804f1f1ba66a502b8de5e10a07336178f01c28c519a4b5ad8b1"
+    "sha256": "30ca4939cc8243533c1a297191822ae0f3508f7422f0132b04ad1f3d3dce3a65"
   },
   {
     "copy": "Управление/Общее/Renderer.h",
     "source": "sys/android/app/src/main/cpp/Renderer.h",
-    "sha256": "c6d4e23e0335074acef98c8c68cbb01e75bdd25e255c94556031c3f4d1948aee"
+    "sha256": "77090acc2a0267b418ede3cdb0bd5fbe90eeb56453a2b10942f18fe7f022adc3"
+  },
+  {
+    "copy": "Управление/Игрок/HeldToolVisual.h",
+    "source": "sys/android/app/src/main/cpp/HeldToolVisual.h",
+    "sha256": "9631a0420f05bc952ad9e582aaa57a2281423dd5723912f5035754c34cb8ea7a"
   },
   {
     "copy": "Управление/Игрок/PlayerPhysics.h",
@@ -37,7 +42,7 @@
   {
     "copy": "Управление/Игрок/PlayerView.h",
     "source": "sys/android/app/src/main/cpp/PlayerView.h",
-    "sha256": "a918ddd6de75e1ff330a2a4a62b4452d34884e9b22756e879675d2d66fc835dd"
+    "sha256": "a12e31c8ca14d63cc30343abecec595a9185a97e489bd8e6fb485d19d9eb2715"
   },
   {
     "copy": "Управление/Игрок/Jetpack.h",
@@ -85,9 +90,19 @@
     "sha256": "f8f3c3626b2b1159c84145542e1fb6da26205d536d086b45c625b21da8b9a170"
   },
   {
+    "copy": "Управление/Машина/CarCamera.h",
+    "source": "sys/android/app/src/main/cpp/CarCamera.h",
+    "sha256": "ee1988e6285009b748d9c48f6e5637e5895743501e2ee5015983d1d2817f5d80"
+  },
+  {
+    "copy": "Управление/Машина/SpeedometerView.kt",
+    "source": "sys/android/app/src/main/java/com/example/realms/SpeedometerView.kt",
+    "sha256": "621e16b7206343192379b944e571aff9f17465b670e9abb30fcbebaa85c70595"
+  },
+  {
     "copy": "Управление/Машина/VehicleDrive.h",
     "source": "sys/android/app/src/main/cpp/VehicleDrive.h",
-    "sha256": "7a75005877ea594ae5220c794db856f784b83bad31806ccef74c0fd5fc023617"
+    "sha256": "2cbcea88b3be623d4349e728501b4108aa45bdc2ccd4b9cd0524416407543f9d"
   },
   {
     "copy": "Управление/Машина/VehicleAudio.kt",
@@ -107,7 +122,7 @@
   {
     "copy": "Управление/Машина/ObjectDynamics.h",
     "source": "sys/android/app/src/main/cpp/ObjectDynamics.h",
-    "sha256": "1245bc75a0a9da79109bf5224146478b2025eb945e36667e101d30662128312d"
+    "sha256": "d7ee9331c1b1716ada54ed02f4fceb988eede6b51e76ca8c136ef828315faa38"
   },
   {
     "copy": "Управление/Машина/CityDepenetration.h",

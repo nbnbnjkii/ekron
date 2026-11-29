@@ -11,13 +11,14 @@ public:
     bool uploading()const{return uploading_;}
     float uploadProgress()const{size_t total=scene_.materials.size()+scene_.batches.size();return total?float(nextMaterial_+nextBatch_)/total:1.f;}
     bool load(AAssetManager *assets,const std::string &path,std::string &log,const LoadOptions &options={});
-    void draw(GLuint program,float eyeX,float eyeZ,bool hologram=false,float rotorAngle=0,const std::array<float,4>*wheelOffsets=nullptr);
+    void draw(GLuint program,float eyeX,float eyeZ,bool hologram=false,float rotorAngle=0,const std::array<float,4>*wheelOffsets=nullptr,const std::array<float,4>*wheelSpins=nullptr,float wheelSteer=0);
     void release(); // Call while owning context is current.
     bool ready()const{return !uploading_&&!meshes_.empty();}
     const Scene &scene()const{return scene_;}
 private:
     struct Mesh {GLuint vao=0,vbo=0;GLsizei count=0;int material=-1;float x=0,z=0;bool rotor=false;int wheel=-1;std::array<float,3> pivot{};};
     Scene scene_;
+    std::array<std::array<float,3>,4> wheelPivots_{};
     bool uploading_=false;
     size_t nextMaterial_=0,nextBatch_=0;
     std::vector<Mesh> meshes_;

@@ -16,6 +16,7 @@
 #include "GltfRenderer.h"
 #include "MilitaryEffects.h"
 #include "PlayerView.h"
+#include "CarCamera.h"
 #include "BlastEffects.h"
 #include "Jetpack.h"
 #include "LobbyRenderer.h"
@@ -52,6 +53,7 @@ private:
     float crashSpectateTime_=0;
     physics::Vec3 crashSpectateFrom_{},crashSpectateTarget_{};
     bool carChase_=false;
+    sandbox::CarCamera carView_;
     float rotorPhase_=0;
     city::GltfRenderer city_;
     city::GltfRenderer car_;

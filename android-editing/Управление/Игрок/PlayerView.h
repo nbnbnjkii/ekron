@@ -1,6 +1,7 @@
 #pragma once
 #include "CollisionMesh.h"
 #include "MeshGeometry.h"
+#include "HeldToolVisual.h"
 namespace sandbox {
 inline void ellipsoid(std::vector<MeshVertex>&out,physics::Vec3 p,physics::Vec3 size,physics::Vec3 color){
  constexpr int rings=8,sides=12;
@@ -28,7 +29,15 @@ struct PlayerView {
   float instant=dt>0?distance/dt:0;speed+=(std::min(instant,6.f)-speed)*std::min(1.f,dt*8);
   idleTime+=dt;previous=eye;
  }
- void append(std::vector<MeshVertex>&out,physics::Vec3 eye,bool crouch,bool prone,float actualEyeHeight=0)const{
+ physics::Vec3 remoteAnchor(physics::Vec3 eye,bool crouch,bool prone,float actualEyeHeight=0)const{
+  float height=actualEyeHeight>0?actualEyeHeight:prone?.4f:crouch?.9f:1.7f,floor=eye.y-height;
+  float hip=floor+(prone?.9f:std::clamp(height-.8f,.5f,.9f)),amp=std::clamp(speed/3.5f,0.f,1.f);
+  float bob=(std::abs(std::sin(walk))-.5f)*.05f*amp,breath=std::sin(idleTime*1.9f)*.008f*(1.f-amp);
+  physics::Vec3 local{0,hip+.26f+bob+breath,-.33f};
+  if(prone){float py=floor+.12f,dy=local.y-py,z=local.z;local.y=py+dy*std::cos(-1.45f)-z*std::sin(-1.45f);local.z=dy*std::sin(-1.45f)+z*std::cos(-1.45f);}
+  float c=std::cos(bodyYaw),s=std::sin(bodyYaw);return {eye.x+c*local.x+s*local.z,local.y,eye.z-s*local.x+c*local.z};
+ }
+ void append(std::vector<MeshVertex>&out,physics::Vec3 eye,bool crouch,bool prone,float actualEyeHeight=0,int handTool=0)const{
   size_t begin=out.size();float height=actualEyeHeight>0?actualEyeHeight:prone?.4f:crouch?.9f:1.7f;float floor=eye.y-height;
   // Fixed body proportions: crouching bends the knees (two-bone IK keeps the
   // feet on the floor) and leans the torso, prone lies the body down. The
@@ -39,6 +48,7 @@ struct PlayerView {
   float breath=std::sin(idleTime*1.9f)*.008f*(1.f-amp);
   float bob=(std::abs(std::sin(walk))-.5f)*.05f*amp;
   float lean=-amp*.09f-(.9f-hipH)*.9f;
+  if(handTool>0)lean=0;
   float hip=floor+hipH; // parts and pivots below add bob/breath once, uniformly
   auto box=[&](float cx,float cy,float cz,float hx,float hy,float hz,physics::Vec3 color,float jY,float jA,float rY,float rA,float sA){
    static constexpr int faces[6][6]={{0,1,2,0,2,3},{5,4,7,5,7,6},{4,0,3,4,3,7},{1,5,6,1,6,2},{3,2,6,3,6,7},{4,5,1,4,1,0}};
@@ -78,9 +88,16 @@ struct PlayerView {
    float elbow=.12f+amp*.45f*std::max(0.f,-swing);                        // bends more when the arm swings forward
    float shoulder=hip+.46f+bob+breath,elbowY=hip+.18f+bob+breath,kneeY=hip-.4f+bob;
    float ax=side*.235f,lx=side*.1f;
+   if(handTool>0&&(handTool==4||side>0)){
+    physics::Vec3 shoulderPoint{ax,shoulder,0};
+    physics::Vec3 elbowPoint{side*.29f,hip+.20f+bob+breath,-.10f};
+    physics::Vec3 hand=handTool==4?physics::Vec3{side*.195f,hip+.235f+bob+breath,-.30f}:physics::Vec3{.235f,hip+.17f+bob+breath,-.255f};
+    appendArmSegment(out,shoulderPoint,elbowPoint,.055f,jacket);appendArmSegment(out,elbowPoint,hand,.048f,sleeve);appendGripHand(out,hand);
+   }else{
    box(ax,hip+.32f+bob+breath,0,.055f,.14f,.06f,jacket,shoulder,arm,shoulder,0,lean); // upper arm
    box(ax,hip+.055f+bob+breath,0,.048f,.125f,.052f,sleeve,elbowY,elbow,shoulder,arm,lean); // forearm
    box(ax,hip-.11f+bob+breath,0,.045f,.05f,.05f,skin,elbowY,elbow,shoulder,arm,lean);     // hand
+   }
    box(lx,hip-.2f+bob,0,.08f,.2f,.09f,pants,hip,thigh,hip,0,0);           // thigh
    box(lx,hip-.6f+bob,0,.065f,.2f,.07f,pants,kneeY,knee,hip,thigh,0);     // shin
    // Boot stays flat on the ground, glued to the FK ankle position.
@@ -89,6 +106,7 @@ struct PlayerView {
    float ay=hip+bob-.4f*std::cos(thigh)-.45f*std::cos(shinAbs);
    box(lx,ay,az-.03f,.075f,.05f,.12f,boots,ay,0,hip,0,0);
   }
+  appendHeldTool(out,handTool,{.235f,hip+.26f+bob+breath,-.33f});
   if(prone){float ca=std::cos(-1.45f),sa=std::sin(-1.45f),py=floor+.12f;
    for(size_t i=begin;i<out.size();i++){auto&v=out[i];float dy=v.y-py,z=v.z;v.y=py+dy*ca-z*sa;v.z=dy*sa+z*ca;float ny=v.ny,nz=v.nz;v.ny=ny*ca-nz*sa;v.nz=ny*sa+nz*ca;}}
   float c=std::cos(bodyYaw),s=std::sin(bodyYaw);

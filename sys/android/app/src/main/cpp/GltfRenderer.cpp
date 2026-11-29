@@ -19,7 +19,11 @@ GLint wrap(int mode){return mode==GL_CLAMP_TO_EDGE||mode==GL_MIRRORED_REPEAT?mod
 bool GltfRenderer::prepare(AAssetManager *assets,const std::string&path,Scene &scene,std::string &log,const LoadOptions &options){
  return scene.load(path,[&](const std::string&p,std::vector<unsigned char>&b){return readAsset(assets,p,b);},log,options);
 }
-void GltfRenderer::beginUpload(Scene scene){release();scene_=std::move(scene);nextMaterial_=nextBatch_=0;uploading_=true;}
+void GltfRenderer::beginUpload(Scene scene){release();scene_=std::move(scene);
+ std::array<physics::Bounds,4> bounds;
+ for(const auto &batch:scene_.batches)if(batch.wheel>=0)for(const auto &v:batch.vertices)bounds[batch.wheel].add({v.x,v.y,v.z});
+ for(int i=0;i<4;i++){wheelPivots_[i]={};if(bounds[i].lo.x<=bounds[i].hi.x)wheelPivots_[i]={(bounds[i].lo.x+bounds[i].hi.x)/2,(bounds[i].lo.y+bounds[i].hi.y)/2,(bounds[i].lo.z+bounds[i].hi.z)/2};}
+ nextMaterial_=nextBatch_=0;uploading_=true;}
 bool GltfRenderer::load(AAssetManager *assets,const std::string&path,std::string &log,const LoadOptions &options){
  Scene scene;if(!prepare(assets,path,scene,log,options))return false;beginUpload(std::move(scene));while(uploading_)uploadStep(log);return ready();
 }
@@ -64,7 +68,7 @@ bool GltfRenderer::uploadStep(std::string &log){
     for(auto&batch:scene_.batches)std::vector<Vertex>().swap(batch.vertices);
     return ready();
 }
-void GltfRenderer::draw(GLuint program,float eyeX,float eyeZ,bool hologram,float rotorAngle,const std::array<float,4>*wheelOffsets){
+void GltfRenderer::draw(GLuint program,float eyeX,float eyeZ,bool hologram,float rotorAngle,const std::array<float,4>*wheelOffsets,const std::array<float,4>*wheelSpins,float wheelSteer){
     if(!ready())return;
     glUniform1i(glGetUniformLocation(program,"modelPass"),1);glUniform1i(glGetUniformLocation(program,"modelAlbedo"),1);
     glActiveTexture(GL_TEXTURE1);glVertexAttrib3f(1,1,1,1);glVertexAttrib1f(4,4);
@@ -72,6 +76,10 @@ void GltfRenderer::draw(GLuint program,float eyeX,float eyeZ,bool hologram,float
     auto blended=[&](const Mesh&m){return m.material>=0&&size_t(m.material)<scene_.materials.size()&&scene_.materials[m.material].alphaMode==2;};
     std::stable_sort(order.begin(),order.end(),[&](size_t a,size_t b){const auto&ma=meshes_[a],&mb=meshes_[b];if(blended(ma)!=blended(mb))return !blended(ma);return blended(ma)&&std::hypot(ma.x-eyeX,ma.z-eyeZ)>std::hypot(mb.x-eyeX,mb.z-eyeZ);});
     for(size_t i:order){const auto&mesh=meshes_[i];Material fallback;const auto &material=mesh.material>=0&&size_t(mesh.material)<scene_.materials.size()?scene_.materials[mesh.material]:fallback;
+        const bool tyre=mesh.wheel>=0;
+        glUniform1f(glGetUniformLocation(program,"wheelSpin"),tyre&&wheelSpins?(*wheelSpins)[mesh.wheel]:0);
+        glUniform1f(glGetUniformLocation(program,"wheelSteer"),tyre&&mesh.wheel>=2?-wheelSteer:0);
+        if(tyre)glUniform3fv(glGetUniformLocation(program,"wheelPivot"),1,wheelPivots_[mesh.wheel].data());
         glUniform1f(glGetUniformLocation(program,"wheelOffset"),wheelOffsets&&mesh.wheel>=0?(*wheelOffsets)[mesh.wheel]:0);
         glUniform1f(glGetUniformLocation(program,"rotorAngle"),mesh.rotor?(mesh.pivot[0]*mesh.pivot[2]>0?-rotorAngle:rotorAngle):0);
         glUniform3fv(glGetUniformLocation(program,"rotorPivot"),1,mesh.pivot.data());
@@ -84,6 +92,7 @@ void GltfRenderer::draw(GLuint program,float eyeX,float eyeZ,bool hologram,float
         glDisable(GL_CULL_FACE);glBindVertexArray(mesh.vao);glDrawArrays(GL_TRIANGLES,0,mesh.count);
     }
     glUniform1f(glGetUniformLocation(program,"wheelOffset"),0);
+    glUniform1f(glGetUniformLocation(program,"wheelSpin"),0);glUniform1f(glGetUniformLocation(program,"wheelSteer"),0);
     glDisable(GL_BLEND);glDepthMask(GL_TRUE);glActiveTexture(GL_TEXTURE0);glUniform1i(glGetUniformLocation(program,"modelPass"),0);
 }
 void GltfRenderer::release(){for(auto&m:meshes_){if(m.vbo)glDeleteBuffers(1,&m.vbo);if(m.vao)glDeleteVertexArrays(1,&m.vao);}meshes_.clear();if(!textures_.empty()){auto owned=textures_;std::sort(owned.begin(),owned.end());owned.erase(std::unique(owned.begin(),owned.end()),owned.end());glDeleteTextures(static_cast<GLsizei>(owned.size()),owned.data());}textures_.clear();scene_=Scene{};uploading_=false;}
