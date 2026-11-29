@@ -87,7 +87,7 @@
   {
     "copy": "Управление/Машина/VehicleDrive.h",
     "source": "sys/android/app/src/main/cpp/VehicleDrive.h",
-    "sha256": "33fe3e6b164017de768d972596658cdfca7f2631fe2b8a295639a5d1531548aa"
+    "sha256": "7a75005877ea594ae5220c794db856f784b83bad31806ccef74c0fd5fc023617"
   },
   {
     "copy": "Управление/Машина/VehicleAudio.kt",

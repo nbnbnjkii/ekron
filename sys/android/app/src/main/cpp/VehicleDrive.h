@@ -47,6 +47,9 @@ inline void stepVehicleDrive(VehicleDrive &d,float &vx,float &vz,float &yaw,floa
  if(contacts<=0){d.slip=0;return;}
  const float grip=std::clamp(contacts/4.f,0.f,1.f)*mass*9.81f;
  float drive=vehicleTorque(std::max(850.f,wheelRpm*ratio))*ratio*.88f/.4f*throttle*(d.shiftTime>0?.35f:1.f)*(d.reverse?-1.f:1.f);
+ // Automatic low-range torque below walking speed; never bypass tyre grip.
+ const float crawl=1+2.5f*std::clamp((2.f-std::abs(speed))/1.2f,0.f,1.f);
+ drive*=crawl;
  drive=std::clamp(drive,-grip,grip);
  const float resistance=mass*9.81f*.022f+.45f*speed*speed;
  const float stop=(brake*mass*9.81f+resistance)*dt/mass;
