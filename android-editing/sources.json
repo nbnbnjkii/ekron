@@ -97,7 +97,7 @@
   {
     "copy": "Управление/Машина/CarSuspension.h",
     "source": "sys/android/app/src/main/cpp/CarSuspension.h",
-    "sha256": "574535b8009b9e95c39506341e1fffb6e68d1ae38374fb17a755c1fcd9daaa10"
+    "sha256": "9fb91639a25cd6df7c4f08664a20a21d90dc70a201c0d581bb5a3ed867e70bb0"
   },
   {
     "copy": "Управление/Машина/CarTraversal.h",

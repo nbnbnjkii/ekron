@@ -39,8 +39,10 @@ inline SuspensionResult stepSuspension(Object&o,float dt,Ground ground,bool appl
   float rx=point.x-b.x,rz=point.z-b.z;
   float speed=o.vy+o.spinZ*rx-o.spinX*rz;
   const float damper=(speed<0?3300.f:4600.f)*(mass/1500.f);
+  // Corner weighting balances the measured unequal axle distances about the COM.
+  const float spring=k*2*(x<0?1.321480f:1.016292f)/(1.321480f+1.016292f);
   const float bumpStop=260000.f*(mass/1500.f)*std::max(0.f,.18f-(point.y-h)-.24f);
-  wheel.load=std::clamp(k*wheel.compression+bumpStop-damper*speed,0.f,mass*18.f*1.5f);
+  wheel.load=std::clamp(spring*wheel.compression+bumpStop-damper*speed,0.f,mass*18.f*1.5f);
   result.force+=wheel.load;torqueX-=rz*wheel.load;torqueZ+=rx*wheel.load;
  }
  if(apply){o.vy+=result.force/mass*dt;o.spinX+=torqueX/ix*dt;o.spinZ+=torqueZ/iz*dt;}
