@@ -62,6 +62,7 @@ object BuildCatalog {
         CatalogItem(44, "Маскировочная сеть", "catalog/rendered/camo_net.webp",-1),
         CatalogItem(45, "Ящики снабжения", "catalog/rendered/supply_stack.webp",-1),
         CatalogItem(46, "Бочка с топливом", "catalog/rendered/fuel_drum.webp",-1),
-        CatalogItem(47, "Медицинский ящик", "catalog/rendered/medkit.webp",-1)
+        CatalogItem(47, "Медицинский ящик", "catalog/rendered/medkit.webp",-1),
+        CatalogItem(48, "Внедорожник 469 (из примера)", "catalog/rendered/reference_offroad.webp",-1)
     )
 }

@@ -28,7 +28,7 @@ inline void addObjectCollision(physics::CollisionMesh&mesh,const Object&o){
 inline int interactionTarget(const World&w,const physics::CollisionMesh&city){
  physics::Vec3 origin{w.x,w.y,w.z},dir{-std::sin(w.yaw)*std::cos(w.pitch),std::sin(w.pitch),-std::cos(w.yaw)*std::cos(w.pitch)};
  physics::CollisionMesh::RayHit hit;float distance=3;int target=-1;if(city.raycast(origin,dir,distance,hit))distance=hit.distance;
- for(size_t i=0;i<w.objects.size();i++){physics::CollisionMesh mesh;addObjectCollision(mesh,w.objects[i]);mesh.build();if(mesh.raycast(origin,dir,distance,hit)){distance=hit.distance;target=(w.objects[i].type==3||w.objects[i].type==8||w.objects[i].type==7)?int(i):-1;}}
+ for(size_t i=0;i<w.objects.size();i++){physics::CollisionMesh mesh;addObjectCollision(mesh,w.objects[i]);mesh.build();if(mesh.raycast(origin,dir,distance,hit)){distance=hit.distance;target=(w.objects[i].type==3||isVehicle(w.objects[i].type)||w.objects[i].type==7)?int(i):-1;}}
  return target;
 }
 inline physics::Vec3 driverSeat(const Object&o){float x=o.type==7?0:.55f,z=o.type==7?.08f:-.45f;float c=std::cos(o.yaw),s=std::sin(o.yaw);return {o.x+c*x+s*z,o.y+(o.type==7?1.48f:1.50f),o.z-s*x+c*z};}

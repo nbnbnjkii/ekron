@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.realms"
         minSdk = 30
         targetSdk = 34
-        versionCode = 65
-        versionName = "0.65-lobby-art-video"
+        versionCode = 66
+        versionName = "0.66-offroad-drive-audio"
         externalNativeBuild {
             cmake { cppFlags += "-std=c++17" }
         }

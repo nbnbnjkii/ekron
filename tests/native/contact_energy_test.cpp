@@ -9,8 +9,8 @@ int main(){
  for(int i=0;i<2400;i++)sim.update(w,mesh,1.f/120,-1,{-20,-5,-20},{20,20,20});
  assert(w.objects[0].x==original.x&&w.objects[0].y==original.y&&w.objects[0].z==original.z);
  assert(!w.objects[0].awake&&w.objects[0].vy==0);
- for(int type:{3,8,12}){
-  sandbox::Object o{type,0,0,0};o.y=.002f;o.vx=1;o.vy=-3;
+ for(int type:{3,8,12,48}){
+  sandbox::Object o{type,0,0,0};o.y=.002f-sandbox::chassisClearance(type);o.vx=1;o.vy=-3;
   auto energy=[&](){sandbox::ContactInertia inertia(o);return o.vx*o.vx+o.vy*o.vy+o.vz*o.vz+inertia.ix*o.spinX*o.spinX+inertia.iz*o.spinZ*o.spinZ;};
   float before=energy();sandbox::solveCityContactVelocities(o,mesh);
   assert(energy()<=before+1e-4f);

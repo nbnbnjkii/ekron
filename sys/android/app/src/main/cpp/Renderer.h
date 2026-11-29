@@ -55,6 +55,8 @@ private:
     float rotorPhase_=0;
     city::GltfRenderer city_;
     city::GltfRenderer car_;
+    city::GltfRenderer referenceCar_;
+    city::GltfRenderer &vehicleModel(int type){return type==48?referenceCar_:car_;}
     city::GltfRenderer remote_;
     city::GltfRenderer droneModel_;
     sandbox::FpvDrone drone_;
@@ -83,7 +85,7 @@ private:
     std::future<std::optional<std::array<float,2>>> roadJob_;
     physics::CollisionMesh builtCollision_;
     void rebuildBuiltCollision();
-    struct PreparedAssets {city::Scene city,car,remote,drone;TextureLoader::Prepared textures;std::string log;float parkingX=0,parkingZ=0,parkingY=0;bool valid=false,carValid=false,remoteValid=false,droneValid=false;};
+    struct PreparedAssets {city::Scene city,car,referenceCar,remote,drone;TextureLoader::Prepared textures;std::string log;float parkingX=0,parkingZ=0,parkingY=0;bool valid=false,carValid=false,referenceCarValid=false,remoteValid=false,droneValid=false;};
     std::future<PreparedAssets> assetsJob_;
     void advanceLoading();
     bool assetsInstalled_=false;

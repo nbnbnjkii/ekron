@@ -31,6 +31,10 @@ jobs:
           /tmp/ekron-graphics-settings
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/native/crash_camera_test.cpp -o /tmp/ekron-crash-camera
           /tmp/ekron-crash-camera
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/native/vehicle_drive_test.cpp -o /tmp/ekron-vehicle-drive
+          /tmp/ekron-vehicle-drive
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/native/reference_vehicle_asset_test.cpp sys/android/app/src/main/cpp/GltfScene.cpp sys/android/app/src/main/cpp/ImageDecode.cpp -o /tmp/ekron-reference-vehicle
+          /tmp/ekron-reference-vehicle
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/native/car_traversal_test.cpp -o /tmp/ekron-car-traversal
           /tmp/ekron-car-traversal
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/native/jetpack_test.cpp -o /tmp/ekron-jetpack
@@ -139,6 +143,8 @@ jobs:
           import zipfile
           with zipfile.ZipFile('sys/android/app/build/outputs/apk/debug/app-debug.apk') as apk:
               assert 'assets/models/military_city.glb' in apk.namelist()
+              assert 'assets/models/reference_offroad_469.glb' in apk.namelist()
+              assert 'assets/catalog/rendered/reference_offroad.webp' in apk.namelist()
               atlas = apk.read('assets/lobby/artwork.png')
               assert atlas[:8] == b'\x89PNG\r\n\x1a\n'
               assert int.from_bytes(atlas[16:20], 'big') == 2048

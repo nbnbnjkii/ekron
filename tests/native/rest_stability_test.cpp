@@ -12,7 +12,9 @@ int main(){
  assert(w.objects.size()==1&&w.objects[0].y==resting.y&&w.objects[0].tiltX==resting.tiltX&&w.objects[0].tiltZ==resting.tiltZ&&w.objects[0].vy==0);
  for(int type:{1,4,5,6,7,8,12}){
   w.objects={{type,0,0,0}};w.objects[0].y=8;w.objects[0].vy=-25;w.objects[0].tiltZ=.3f;w.objects[0].spinZ=1;
-  for(int i=0;i<1800;i++){sim.update(w,floor,1.f/120,-1,lo,hi);assert(w.objects.size()==1);auto&o=w.objects[0];auto b=World::bounds(o);float r=std::abs(std::sin(o.tiltZ))*b.w/2+std::abs(std::cos(o.tiltZ)*std::cos(o.tiltX))*b.h/2+std::abs(std::cos(o.tiltZ)*std::sin(o.tiltX))*b.d/2;assert(o.y+b.h/2-r>-.05f);}
+  for(int i=0;i<1800;i++){sim.update(w,floor,1.f/120,-1,lo,hi);assert(w.objects.size()==1);auto&o=w.objects[0];float bottom=1e9f;
+   for(float x:{-1.f,1.f})for(float y:{-1.f,1.f})for(float z:{-1.f,1.f})bottom=std::min(bottom,objectCorner(o,x,y,z).y);
+   assert(bottom>-.05f);}
   assert(!w.objects[0].awake&&w.objects[0].vy==0&&w.objects[0].spinZ==0);
  }
  // Central support catches small platforms even when all four corner probes miss.

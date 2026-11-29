@@ -1,0 +1,5 @@
+{
+  "url": "https://github.com/nbnbnjkii/ekron/blob/cc68d9498129a638e21e7d7136fe92163a9d3264/military-lobby-ui-design.zip",
+  "archive_sha256": "254ab737db2b3b2bf5c72af1e7c25696965334c4c38de67a9a740fd5cc4f6e6f",
+  "note": "Original reference files preserved. Native integration is an adaptation, not a full quaternion/height-field solver port."
+}
